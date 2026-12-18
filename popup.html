@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="pages.css">
+<style>
+  body { width: 300px; }
+  .p { padding: 16px; }
+  .st { font: 700 22px ui-monospace, Menlo, Consolas, monospace; margin: 2px 0 12px; }
+  .lbl { color: #8b9bb0; font-size: 12px; }
+  .r { display: flex; justify-content: space-between; font-size: 13px; padding: 4px 0; border-top: 1px solid #1f2b3a; }
+  .b { display: flex; gap: 8px; margin-top: 14px; }
+  .b .btn { flex: 1; text-align: center; padding: 9px 10px; font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="p">
+  <div class="nav" style="margin-bottom:12px"><div class="brand"><i></i>SkillGate</div></div>
+  <div class="lbl" id="goal">Locked sites</div>
+  <div class="st" id="status">…</div>
+  <div class="r"><span>Today</span><b id="today"></b></div>
+  <div class="r"><span>Daily streak</span><b id="dstreak"></b></div>
+  <div class="r"><span>Rank</span><b id="rank"></b></div>
+  <div class="r"><span>XP</span><b id="xp"></b></div>
+  <div class="r"><span>Accuracy</span><b id="acc"></b></div>
+  <div class="r"><span>Next question level</span><b id="lvl"></b></div>
+  <div class="r"><span>Mistakes to review</span><b id="rev"></b></div>
+  <div class="b"><a class="btn primary" href="practice.html" target="_blank">Practice</a><a class="btn" href="quickstart.html" target="_blank">Setup</a><a class="btn" href="dashboard.html" target="_blank">Progress</a></div>
+</div>
+<script src="questions.js"></script>
+<script src="quiz.js"></script>
+<script src="popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+node_modules/
+ai-src/node_modules/
+.claude/
+*.log
+.DS_Store
+Thumbs.db
+*.zip
+*.crx
+*.pem

@@ -1,0 +1,13 @@
+{
+  "name": "skillgate-ai",
+  "private": true,
+  "version": "2.4.0",
+  "description": "Builds ai.bundle.js (the AI tutor) for the SkillGate extension.",
+  "scripts": {
+    "build": "esbuild ai.js --bundle --format=esm --platform=browser --target=chrome116 --minify --outfile=../ai.bundle.js"
+  },
+  "devDependencies": {
+    "@anthropic-ai/sdk": "1.23.0",
+    "esbuild": "0.28.2"
+  }
+}

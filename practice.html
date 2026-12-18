@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SkillGate · Practice</title>
+<link rel="stylesheet" href="pages.css">
+</head>
+<body>
+<div class="wrap" style="max-width:760px">
+  <div class="nav"><div class="brand"><i></i>SkillGate</div><a href="quickstart.html">Setup</a><a href="dashboard.html">Progress</a><a class="on" href="practice.html">Practice</a></div>
+  <div class="filters"><button class="btn primary" id="modeAI">AI tutor lessons</button><button class="btn" id="modeBank">Quant question bank</button></div>
+  <div class="filters" id="bankFilters">
+    <label>Topic <select id="topic"><option value="">All topics</option></select></label>
+    <label>Level <select id="level"><option value="auto">Auto (your level)</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
+    <button class="btn" id="go">New question</button>
+  </div>
+  <div id="quiz"></div>
+</div>
+<script src="questions.js"></script>
+<script src="quiz.js"></script>
+<script src="learn.js"></script>
+<script src="practice.js"></script>
+</body>
+</html>

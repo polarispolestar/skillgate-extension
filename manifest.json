@@ -1,0 +1,39 @@
+{
+  "manifest_version": 3,
+  "name": "SkillGate – AI Learning Gate",
+  "version": "2.4.0",
+  "description": "Blocks the distracting sites you choose until your AI tutor teaches you a concept and you answer a timed exam or interview question.",
+  "permissions": [
+    "storage",
+    "scripting",
+    "offscreen",
+    "alarms",
+    "notifications"
+  ],
+  "host_permissions": [
+    "https://api.anthropic.com/*",
+    "*://*.instagram.com/*",
+    "*://*.linkedin.com/*"
+  ],
+  "optional_host_permissions": [
+    "*://*/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "SkillGate",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png"
+    }
+  },
+  "options_page": "onboarding.html",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}

@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SkillGate · Setup</title>
+<link rel="stylesheet" href="pages.css">
+<style>
+  .steps { display: flex; gap: 6px; margin: 0 0 22px; flex-wrap: wrap; }
+  .steps button { font: 600 12.5px inherit; font-family: inherit; padding: 7px 12px; border-radius: 999px; border: 1px solid #243244; background: #0f1620; color: #8b9bb0; cursor: pointer; }
+  .steps button.on { color: #06120c; background: #3ddc97; border-color: #3ddc97; }
+  .steps button.done { color: #7ff0bf; border-color: #1f5a40; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+  .card { text-align: left; cursor: pointer; background: #0f1620; border: 1px solid #1f2b3a; border-radius: 14px; padding: 16px; color: #e6edf3; font-family: inherit; }
+  .card:hover { border-color: #3a5068; }
+  .card.on { border-color: #3ddc97; box-shadow: 0 0 0 3px #3ddc9722; }
+  .card b { display: block; font-size: 16px; margin-bottom: 6px; }
+  .card span { color: #8b9bb0; font-size: 13px; }
+  .search { width: 100%; font: inherit; padding: 11px 14px; border-radius: 10px; border: 1px solid #2a3a4e; background: #0a1018; color: #e6edf3; margin-bottom: 12px; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+  .chips button { font: 12.5px inherit; font-family: inherit; padding: 5px 10px; border-radius: 999px; border: 1px solid #243244; background: #0f1620; color: #b6c3d4; cursor: pointer; }
+  .chips button.on { border-color: #f5c451; color: #f5c451; }
+  .list { max-height: 360px; overflow: auto; border: 1px solid #1f2b3a; border-radius: 12px; }
+  .list h5 { margin: 0; padding: 8px 12px; font-size: 11.5px; letter-spacing: .8px; text-transform: uppercase; color: #8b9bb0; background: #0c121a; position: sticky; top: 0; }
+  .list button { display: block; width: 100%; text-align: left; font: 14px inherit; font-family: inherit; padding: 9px 14px; border: 0; border-top: 1px solid #141d28; background: transparent; color: #e6edf3; cursor: pointer; }
+  .list button:hover { background: #121b26; }
+  .list button.on { background: #0f2a1f; color: #7ff0bf; }
+  .form { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 760px) { .form { grid-template-columns: 1fr; } }
+  .form label { display: flex; flex-direction: column; gap: 6px; }
+  .form input, .form select, .form textarea, .full input { font: inherit; background: #0a1018; color: #e6edf3; border: 1px solid #2a3a4e; border-radius: 8px; padding: 9px 11px; }
+  .form textarea { min-height: 80px; resize: vertical; }
+  .wide { grid-column: 1 / -1; }
+  .checks { display: flex; flex-wrap: wrap; gap: 8px; }
+  .checks label { flex-direction: row; align-items: center; gap: 7px; padding: 7px 11px; border: 1px solid #243244; border-radius: 999px; cursor: pointer; }
+  .checks input { accent-color: #3ddc97; }
+  .sites { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+  .sites label { display: flex; gap: 8px; align-items: center; padding: 9px 12px; border: 1px solid #1f2b3a; border-radius: 10px; background: #0f1620; cursor: pointer; }
+  .sites input { accent-color: #3ddc97; }
+  .nav2 { display: flex; justify-content: space-between; margin-top: 22px; gap: 10px; }
+  .picked { padding: 10px 14px; border-radius: 10px; background: #0f2a1f; border: 1px solid #1f5a40; color: #7ff0bf; margin: 0 0 12px; }
+  .units li { margin-bottom: 10px; }
+  .units .why { color: #8b9bb0; font-size: 13px; }
+  .units .subs { color: #b6c3d4; font-size: 13px; }
+  .status { margin-top: 10px; font-size: 13.5px; }
+  .status.ok { color: #7ff0bf; } .status.bad { color: #ff9a9a; }
+  .spin { width: 16px; height: 16px; border: 3px solid #1f2b3a; border-top-color: #3ddc97; border-radius: 50%; animation: sp .9s linear infinite; display: inline-block; vertical-align: middle; margin-right: 8px; }
+  @keyframes sp { to { transform: rotate(360deg); } }
+  .note2 { color: #8b9bb0; font-size: 13px; line-height: 1.55; }
+</style>
+</head>
+<body>
+<div class="wrap" style="max-width:960px">
+  <div class="nav"><div class="brand"><i></i>SkillGate</div><a href="quickstart.html">Quick start</a><a class="on" href="onboarding.html">Full setup</a><a href="dashboard.html">Progress</a><a href="practice.html">Practice</a></div>
+  <h1>Set up your AI learning gate</h1>
+  <p class="sub">Choose what you're training for. Every time you open a blocked site, your tutor teaches one concept and asks one timed question.</p>
+  <div class="steps" id="steps"></div>
+  <div class="panel" id="stage"></div>
+  <div class="nav2"><button class="btn" id="back">Back</button><button class="btn primary" id="next">Next</button></div>
+</div>
+<script src="catalog.js"></script>
+<script src="questions.js"></script>
+<script src="quiz.js"></script>
+<script src="local-ai.js"></script>
+<script src="onboarding.js"></script>
+</body>
+</html>
