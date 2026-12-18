@@ -1,96 +1,148 @@
 # SkillGate
 
-SkillGate is a Chrome extension that makes me learn before I scroll.
+SkillGate is a Chrome extension that turns time spent on distracting websites into structured learning.
 
-When I open Instagram, LinkedIn or any site I pick, SkillGate covers it. An AI tutor teaches me one idea. Then it asks me one timed question. If I get it right, the site unlocks for 5 minutes. When the time runs out, it locks again and the next question is a bit harder.
+When a user opens a site they have chosen to lock, such as Instagram or LinkedIn, SkillGate covers the page with a short lesson and a timed question. A correct answer unlocks the site for a set period, five minutes by default. When that period ends, the site locks again and the next question is more difficult.
 
-I built it because I wanted to prep for finance interviews and kept losing time on social media. Now every scroll costs me one question.
+SkillGate is also available as a website for computers where extensions cannot be installed.
 
-## What it does
+## Overview
 
-- **Locks the sites I choose.** Instagram, YouTube, LinkedIn, TikTok, X, Reddit or any other site.
-- **Teaches one idea at a time.** Each lesson is short. It has an explanation, key points, an example and a picture.
-- **Asks a timed question.** Multiple choice, a number, or a written answer. I get 2 hints.
-- **Gets harder as I improve.** Every unlock raises the level. Good scores raise my starting level.
-- **Brings back my mistakes.** Anything I get wrong comes back later from a new angle.
-- **Learns from my ratings.** I rate lessons with 👍 or 👎 and tags like "too easy". After 5 ratings, the tutor changes how it teaches me.
-- **Draws charts.** Bar charts, line charts, pie charts, before/after bars, balance sheets, payoff charts, flows, timelines, tables and formulas.
-- **Double-checks questions.** The free tutor solves each question a second time. If the two answers don't match, it writes a new question.
-- **Tracks a daily goal.** The toolbar icon shows how many questions I did today. A reminder pops up in the evening if I'm behind.
-- **Shows my progress.** The Progress page shows my course, my weak spots, my mistakes and an AI coach report with a 7-day plan.
+| | |
+|---|---|
+| **Type** | Chrome extension (Manifest V3) and static website |
+| **Tutor** | Chrome's built-in AI (free, on-device) or Anthropic Claude (API key required) |
+| **Offline content** | 123 written finance and quant questions, plus generated drills |
+| **Data storage** | Local to the user's browser |
+| **License** | MIT |
 
-## What it can train you for
+## Features
 
-- **Exams.** JEE, NEET, UPSC, CBSE boards, Gaokao, SAT, ACT, GRE, GMAT, MCAT, USMLE, A-Levels, CFA, IELTS and many more.
-- **Job interviews.** Over 100 roles. Quant trader, investment banking, asset management, software engineer, consultant, doctor and more.
-- **Skills.** AI, data, coding, investing, languages, public speaking and more.
-- **Becoming like someone.** Warren Buffett, Bill Gates, Charlie Munger and others. It teaches their public ideas through real situations. It never pretends to be them.
-- **Anything else.** You can type your own goal.
+### Learning
 
-## Free or Claude
+- **Personalised course.** The tutor builds a course of 10 to 16 units for the user's goal and level.
+- **One concept per lesson.** Each lesson contains an explanation, key points, a worked example and a chart.
+- **Timed questions.** Questions are multiple choice, numeric or written. Each question has a time limit and two hints.
+- **Feedback after every answer.** The user sees the full solution, the most common mistake and the key points to remember.
+- **Adaptive difficulty.** There are five levels. The level rises with each unlock and with sustained accuracy.
+- **Spaced review.** Incorrect answers are saved and returned later from a different angle until they are answered correctly.
+- **Learner feedback.** Users rate lessons. After five ratings, the tutor adjusts its teaching style to the user's preferences.
+- **Answer verification.** The free tutor solves each question a second time before it is shown. If the two answers differ, the question is rewritten.
 
-You pick the tutor when you set it up.
+### Visuals
 
-- **Free.** Uses the AI that is built into Chrome. It runs on your computer. No account, no key, no cost. It works offline after a one-time download. It is slower and makes more mistakes than Claude. It writes in English, Spanish, Japanese, German or French.
-- **Claude.** Better and more accurate lessons. You need your own Anthropic API key from the [Claude Console](https://platform.claude.com/). A lesson costs about 2 to 5 cents. A claude.ai Pro plan does not include API credits.
+Lessons can include bar charts, line charts, pie charts, before-and-after comparisons, balance sheets, payoff diagrams, process flows, timelines, tables and formula breakdowns. No video is used.
 
-The free AI needs Chrome 138 or newer, about 22 GB of free disk space, and 16 GB of RAM or a graphics card with more than 4 GB.
+### Gamification
 
-If the AI is slow or down, you can answer a built-in finance question instead. You are never stuck.
+About half of the experience is built as a game, to encourage daily practice.
 
-## Website version
+- **Experience points (XP) and ranks.** Correct answers earn XP. Faster answers and fewer hints earn more. Users progress from Intern to Portfolio Manager.
+- **Combo multipliers.** Consecutive correct answers multiply XP: ×1.5 at three, ×2 at five and ×3 at ten.
+- **Boss questions.** Every fifth question is a boss question. It is one level harder, has 25% less time and is worth double XP.
+- **Daily quests.** Three new quests are set each day, for example "Get 3 right with no hints". Each quest awards bonus XP, and completing all three awards an additional 50 XP.
+- **Badges.** Fifteen achievements, such as *Boss slayer*, *Speedster* and *Week warrior*, are displayed in a badge cabinet.
+- **Course stars.** Each course unit earns up to three stars based on mastery.
+- **Daily goal and streak.** The toolbar icon shows progress towards a daily question target. An optional reminder appears in the evening.
+- **Rewards screen.** Correct answers show XP earned, bonuses, completed quests, new badges and rank promotions.
 
-There is also a website version. It has the same lessons, charts, questions and progress page. It can't lock other sites, because only an extension can do that. It is good for computers where you can't add extensions.
+### Progress tracking
 
-The website is built from the same files by `web/build.mjs`. To publish it, run `node web/publish.mjs`. That puts the site on the `gh-pages` branch, and GitHub Pages serves it from there.
+The Progress page shows:
 
-To try it on your own computer:
+- Rank, XP, accuracy, average time and hint usage
+- Daily quests and badges
+- Course units with mastery and stars
+- Accuracy by topic and level
+- A log of every mistake with its solution
+- An AI coach report with strengths, weaknesses and a seven-day study plan
+
+## Supported goals
+
+- **Examinations:** JEE, NEET, UPSC, CBSE board exams, Gaokao, SAT, ACT, GRE, GMAT, MCAT, USMLE, A-Levels, CFA, IELTS and others.
+- **Job interviews:** more than 100 roles, including quantitative trading, investment banking, asset management, software engineering, consulting and medicine.
+- **Skills:** artificial intelligence, data analysis, programming, investing, languages, public speaking and others.
+- **Role models:** courses based on the public ideas of figures such as Warren Buffett and Bill Gates. The tutor teaches their principles through realistic scenarios. It does not impersonate them.
+- **Custom goals:** any goal the user describes.
+
+## AI tutor options
+
+| | Free (Chrome built-in AI) | Claude |
+|---|---|---|
+| **Cost** | Free | About $0.02 to $0.05 per lesson |
+| **Account** | None | Anthropic API key from the [Claude Console](https://platform.claude.com/) |
+| **Privacy** | Runs entirely on the user's computer | Lessons are generated by Anthropic's API |
+| **Quality** | Suitable for core concepts; may contain errors | Higher accuracy and depth |
+| **Languages** | English, Spanish, Japanese, German, French | All supported languages |
+
+**Requirements for the free tutor:** Chrome 138 or later, about 22 GB of free disk space, and either 16 GB of RAM or a graphics card with more than 4 GB of memory. The model is downloaded once.
+
+A claude.ai subscription does not include API credits. If the AI tutor is unavailable, the user can answer a question from the built-in bank instead.
+
+## Installation
+
+### Chrome extension
+
+1. Download this repository using **Code → Download ZIP**, then extract it.
+2. Open `chrome://extensions` in Chrome.
+3. Enable **Developer mode**.
+4. Select **Load unpacked** and choose the extracted folder (the folder containing `manifest.json`).
+5. The **Quick start** page opens. Answer the three questions and select **Start learning**.
+6. Approve Chrome's request to access the selected sites.
+
+The **Full setup** page offers the complete list of goals, additional languages and the Claude option.
+
+### Website
+
+The website offers the same lessons, questions, game features and progress tracking. It cannot lock other websites, because that requires an extension.
+
+To run it locally:
 
 ```
 node web/build.mjs
 python -m http.server 8000 --directory _site
 ```
 
-Then open http://localhost:8000.
+Then open `http://localhost:8000`.
 
-## Install
+To publish it to GitHub Pages:
 
-1. Download this repo. Click **Code**, then **Download ZIP**, then unzip it.
-2. Open `chrome://extensions` in Chrome.
-3. Turn on **Developer mode** in the top right.
-4. Click **Load unpacked** and pick the unzipped folder. Pick the folder that has `manifest.json` in it.
-5. The **Quick start** page opens. Answer 3 questions and click **Start learning**.
-6. Click **Allow** when Chrome asks about your sites.
+```
+node web/publish.mjs
+```
 
-That's it. Open a locked site and your first lesson shows up.
-
-Want more options? Use **Full setup**. It has every exam and job, other languages, and the Claude option.
+This builds the site and pushes it to the `gh-pages` branch. GitHub Pages must be enabled for that branch in the repository settings.
 
 ## Privacy
 
-- Your progress stays in your browser.
-- With the free tutor, nothing leaves your computer.
-- With Claude, lessons are made by Anthropic's API. Your key is stored only in your browser and is only sent to Anthropic.
-- SkillGate only runs on the sites you lock.
+- All progress, settings and keys are stored in the user's browser.
+- With the free tutor, no data leaves the user's computer.
+- With Claude, lesson requests are sent only to Anthropic's API. The API key is never sent anywhere else.
+- The extension runs only on the sites the user chooses to lock.
 
-## How it's built
+## Project structure
 
-- `manifest.json`: the extension setup (Manifest V3).
-- `background.js`: the brain. It plans the course, writes lessons ahead of time, checks answers, locks sites and runs the daily goal.
-- `ai-src/ai.js`: the prompts and Claude calls. It is built into `ai.bundle.js`. See `ai-src/BUILD.md`.
-- `local-ai.js`, `offscreen.*`: the free tutor that uses Chrome's built-in AI.
-- `learn.js`: the lesson, chart, quiz and rating screens.
-- `content.js`: puts the lock screen over the sites.
-- `quiz.js`, `questions.js`: the offline question bank (123 finance and quant questions) and the shared helpers.
-- `quickstart.*`, `onboarding.*`: the 3-question setup and the full setup.
-- `dashboard.*`, `practice.*`, `popup.*`: the Progress page, the Practice page and the toolbar popup.
-- `catalog.js`: the list of exams, jobs, skills, people and sites.
-- `web/`: the website version. `web-shim.js` stands in for the Chrome extension features, and `build.mjs` puts the site together.
+| Path | Purpose |
+|---|---|
+| `manifest.json` | Extension configuration |
+| `background.js` | Course planning, lesson queue, answer grading, site locking, daily goal and reminders |
+| `ai-src/ai.js` | Prompts and Claude API calls, bundled into `ai.bundle.js` (see `ai-src/BUILD.md`) |
+| `local-ai.js`, `offscreen.*` | Free tutor using Chrome's built-in AI |
+| `learn.js` | Lesson, chart, question and rating screens |
+| `game.js` | Combos, boss questions, daily quests, badges and rewards |
+| `quiz.js`, `questions.js` | Offline question bank and shared helpers |
+| `content.js` | Lock screen shown on locked sites |
+| `quickstart.*`, `onboarding.*` | Quick setup and full setup |
+| `dashboard.*`, `practice.*`, `popup.*` | Progress page, practice page and toolbar popup |
+| `catalog.js` | Exams, roles, skills, role models and sites |
+| `web/` | Website version: browser stand-in for extension APIs (`web-shim.js`), build script and publish script |
 
-## Turning it off
+## Limitations
 
-SkillGate can't stop you from turning it off in `chrome://extensions`. That part is up to you.
+- The extension can be disabled from `chrome://extensions`. It relies on the user's commitment.
+- The free tutor uses a small on-device model. Lessons on advanced material may contain errors, and users can report these from the lesson screen.
+- Accounts managed by Google Family Link may not permit unpacked extensions or Chrome's built-in AI. The website version and the built-in question bank remain available.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+Released under the MIT License. See [LICENSE](LICENSE).

@@ -236,7 +236,7 @@ h4{margin:14px 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.8px
   /* opts: { mode: 'gate'|'practice', onUnlock(level), onOpen(page), getLevel(), getTopic() } */
   function mount(root, opts) {
     var mode = opts.mode || 'practice', site = opts.siteName || 'Instagram';
-    root.innerHTML = '<style>' + CSS + '</style><div class="qg ' + (mode === 'gate' ? 'gate' : '') + '"><div class="card"></div>' +
+    root.innerHTML = '<style>' + CSS + (global.SGGame ? global.SGGame.CSS : '') + '</style><div class="qg ' + (mode === 'gate' ? 'gate' : '') + '"><div class="card"></div>' +
       (mode === 'gate' ? '<div class="note"></div>' : '') + '</div>';
     var card = root.querySelector('.card'), note = root.querySelector('.note');
     function deskNote() {
@@ -273,15 +273,17 @@ h4{margin:14px 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.8px
       stopTimer();
       state = await Store.get();
       level = opts.getLevel ? opts.getLevel(state) : gateLevel(state);
-      q = pickQuestion(state, level, opts.getTopic ? opts.getTopic() : null);
+      var G = global.SGGame, boss = !!(G && G.bossNext(state)); // every 5th question: one level harder, less time, 2x XP
+      q = Object.assign({}, pickQuestion(state, Math.min(5, level + (boss ? 1 : 0)), opts.getTopic ? opts.getTopic() : null), { boss: boss });
       level = q.level;
       hintsUsed = 0; finished = false; started = Date.now(); deskNote();
-      var limit = LEVEL_TIME[level] * 1000;
+      var limit = LEVEL_TIME[level] * 1000 * (boss ? 0.75 : 1);
+      card.classList.toggle('bosswrap', boss);
       card.innerHTML = header() +
         '<div class="meta"><span class="chip lv">Level ' + level + ' · ' + LEVEL_NAME[level] + '</span><span class="chip">' + esc(q.topic) + '</span>' +
         (q.review ? '<span class="chip rv">Review: you missed this before</span>' : '') +
         '<span class="timer">' + fmtTime(limit) + '</span></div><div class="bar"><div></div></div>' +
-        '<div class="body"><p class="qtext">' + esc(q.q) + '</p>' +
+        '<div class="body">' + (G ? G.chipsHTML(state, boss) : '') + '<p class="qtext">' + esc(q.q) + '</p>' +
         '<form autocomplete="off"><input placeholder="Your answer, e.g. 1/6, 0.25, 12.5 or 20%" spellcheck="false"><button class="primary" type="submit">Submit</button></form>' +
         '<div class="err"></div>' +
         '<div class="hints"><button type="button" data-h="0">Hint 1</button><button type="button" data-h="1" disabled>Hint 2</button></div><div class="hintbox"></div></div>' +
@@ -316,10 +318,14 @@ h4{margin:14px 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.8px
 
     async function finish(correct, answer, timedOut) {
       if (finished) return; finished = true; stopTimer();
-      var timeMs = Math.min(Date.now() - started, LEVEL_TIME[level] * 1000), gain = 0;
-      state = await Store.update(function (s) { gain = record(s, q, { correct: correct, answer: answer, timedOut: timedOut, timeMs: timeMs, hints: hintsUsed }); });
+      var lim = LEVEL_TIME[level] * 1000 * (q.boss ? 0.75 : 1), timeMs = Math.min(Date.now() - started, lim), gain = 0, rew = null, G = global.SGGame;
+      state = await Store.update(function (s) {
+        gain = record(s, q, { correct: correct, answer: answer, timedOut: timedOut, timeMs: timeMs, hints: hintsUsed });
+        if (G) rew = G.apply(s, { correct: correct, hints: hintsUsed, fast: timeMs < lim * 0.33, boss: q.boss, review: !!q.review, level: level }, gain, rankOf);
+      });
+      card.classList.remove('bosswrap');
       var banner = correct
-        ? '<div class="res ok"><span>Correct</span><small>' + fmtTime(timeMs) + ' · ' + hintsUsed + ' hint' + (hintsUsed === 1 ? '' : 's') + ' · +' + gain + ' XP</small></div>'
+        ? '<div class="res ok"><span>' + (q.boss ? 'Boss beaten' : 'Correct') + '</span><small>' + fmtTime(timeMs) + ' · ' + hintsUsed + ' hint' + (hintsUsed === 1 ? '' : 's') + ' · +' + (rew ? rew.total : gain) + ' XP</small></div>' + (G ? G.rewardHTML(rew) : '')
         : '<div class="res bad"><span>' + (timedOut ? 'Time is up' : 'Not quite') + '</span><small>Saved to your mistakes · it will come back for review</small></div>';
       var btn;
       if (mode === 'gate' && correct) btn = '<button class="primary" data-act="unlock">Unlock ' + site + ' · ' + state.settings.unlockMinutes + ' min</button><button data-act="next">One more question</button>';

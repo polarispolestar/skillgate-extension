@@ -149,7 +149,7 @@ async function syncBlocking(reloadTabs) {
   if (!matches.length) return { registered: 0, missing: domains.length };
   await chrome.scripting.registerContentScripts([{
     id: 'skillgate', matches, runAt: 'document_start', allFrames: false, persistAcrossSessions: true,
-    js: ['questions.js', 'quiz.js', 'learn.js', 'content.js']
+    js: ['questions.js', 'game.js', 'quiz.js', 'learn.js', 'content.js']
   }]);
   // Cover tabs that are already open on these sites.
   if (!reloadTabs) return { registered: matches.length, missing: domains.length - matches.length };

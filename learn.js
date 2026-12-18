@@ -183,7 +183,7 @@ details.again summary{cursor:pointer;color:#8fb8e8;font-size:13.5px;margin-top:1
     if (!aiUsable(ctx)) return QG.mount(root, opts);
 
     var mode = opts.mode || 'practice', site = opts.siteName || 'this site';
-    root.innerHTML = '<style>' + QG.CSS + CSS + '</style><div class="qg ' + (mode === 'gate' ? 'gate' : '') + '"><div class="card"></div><div class="note"></div></div>';
+    root.innerHTML = '<style>' + QG.CSS + CSS + (global.SGGame ? global.SGGame.CSS : '') + '</style><div class="qg ' + (mode === 'gate' ? 'gate' : '') + '"><div class="card"></div><div class="note"></div></div>';
     var card = root.querySelector('.card'), note = root.querySelector('.note');
     var state, item, level, started, timerId = null, hintsUsed = 0, finished = false;
 
@@ -261,14 +261,17 @@ details.again summary{cursor:pointer;color:#8fb8e8;font-size:13.5px;margin-top:1
     }
 
     function quiz() {
-      var q = item.lesson.question, limit = TIME[q.format][level] * 1000;
+      var G = global.SGGame;
+      item.boss = !!(G && G.bossNext(state)); // every 5th question: less time, 2x XP
+      var q = item.lesson.question, limit = TIME[q.format][level] * 1000 * (item.boss ? 0.75 : 1);
+      card.classList.toggle('bosswrap', item.boss);
       hintsUsed = 0; finished = false; started = Date.now();
       var input;
       if (q.format === 'mcq') input = '<div class="opts">' + q.options.map(function (o, i) { return '<button class="opt" data-o="' + i + '"><b>' + 'ABCDEF'[i] + '</b><span>' + esc(o) + '</span></button>'; }).join('') + '</div>';
       else if (q.format === 'numeric') input = '<form autocomplete="off"><input placeholder="Your answer (number, fraction or %)" spellcheck="false"><button class="primary" type="submit">Submit</button></form>';
       else input = '<form autocomplete="off" style="display:block"><textarea placeholder="Write your answer as you would in the exam or interview"></textarea><div class="actions" style="margin-top:10px"><button class="primary" type="submit">Submit for grading</button></div></form>';
       card.innerHTML = header() + meta('<span class="timer">' + fmtTime(limit) + '</span>') + '<div class="bar"><div></div></div>' +
-        '<div class="body"><p class="qtext" style="white-space:pre-wrap">' + esc(q.prompt) + '</p>' + input + '<div class="err"></div>' +
+        '<div class="body">' + (G ? G.chipsHTML(state, item.boss) : '') + '<p class="qtext" style="white-space:pre-wrap">' + esc(q.prompt) + '</p>' + input + '<div class="err"></div>' +
         '<div class="hints"><button type="button" data-h="0">Hint 1</button><button type="button" data-h="1" disabled>Hint 2</button></div><div class="hintbox"></div>' +
         '<details class="again"><summary>Look at the lesson again (the clock keeps running)</summary><div class="expl" style="margin-top:8px">' + esc(item.lesson.explanation) + '</div>' + renderVisual(item.lesson.visual) + '</details></div>' + footer();
       wire();
@@ -321,10 +324,14 @@ details.again summary{cursor:pointer;color:#8fb8e8;font-size:13.5px;margin-top:1
     async function finish(correct, answerText, timedOut, aiFeedback, picked) {
       if (finished) return; finished = true; stopTimer();
       var q = item.lesson.question, L = item.lesson;
-      var timeMs = Math.min(Date.now() - started, TIME[q.format][level] * 1000), gain = 0;
-      state = await QG.Store.update(function (s) { gain = record(s, item, { correct: correct, answerText: answerText, timedOut: timedOut, timeMs: timeMs, hints: hintsUsed }); });
+      var lim = TIME[q.format][level] * 1000 * (item.boss ? 0.75 : 1), timeMs = Math.min(Date.now() - started, lim), gain = 0, rew = null, G = global.SGGame;
+      state = await QG.Store.update(function (s) {
+        gain = record(s, item, { correct: correct, answerText: answerText, timedOut: timedOut, timeMs: timeMs, hints: hintsUsed });
+        if (G) rew = G.apply(s, { correct: correct, hints: hintsUsed, fast: timeMs < lim * 0.33, boss: item.boss, review: !!item.review, level: level }, gain, QG.rankOf);
+      });
+      card.classList.remove('bosswrap');
       var banner = correct
-        ? '<div class="res ok"><span>Correct</span><small>' + fmtTime(timeMs) + ' · ' + hintsUsed + ' hint' + (hintsUsed === 1 ? '' : 's') + ' · +' + gain + ' XP</small></div>'
+        ? '<div class="res ok"><span>' + (item.boss ? 'Boss beaten' : 'Correct') + '</span><small>' + fmtTime(timeMs) + ' · ' + hintsUsed + ' hint' + (hintsUsed === 1 ? '' : 's') + ' · +' + (rew ? rew.total : gain) + ' XP</small></div>' + (G ? G.rewardHTML(rew) : '')
         : '<div class="res bad"><span>' + (timedOut ? 'Time is up' : 'Not quite') + '</span><small>Saved to your mistakes; your tutor will re-teach it later</small></div>';
       var opts2 = '';
       if (q.format === 'mcq') opts2 = '<div class="opts" style="margin-bottom:14px">' + q.options.map(function (o, i) {

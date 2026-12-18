@@ -35,7 +35,8 @@
   if (cur && cur.units) {
     $('course').innerHTML = '<p class="empty" style="margin:0 0 10px">' + esc(cur.title) + '</p>' + cur.units.map(function (u, i) {
       var acc = Math.round((u.mastery || 0) * 100);
-      return '<div class="row" style="grid-template-columns:1fr 120px 80px"><div>' + (i + 1) + '. ' + esc(u.title) + '</div><div class="track"><div style="width:' + (u.attempts ? Math.max(acc, 3) : 0) + '%;background:' + colorFor(acc, u.attempts) + '"></div></div><div class="num">' + (u.attempts ? acc + '% · ' + u.attempts : 'not started') + '</div></div>';
+      var st = u.attempts >= 5 && u.mastery >= 0.8 ? 3 : u.attempts >= 3 && u.mastery >= 0.6 ? 2 : u.attempts && u.mastery > 0 ? 1 : 0;
+      return '<div class="row" style="grid-template-columns:1fr 120px 80px"><div><span class="stars" title="' + st + ' of 3 stars">' + '★★★'.slice(0, st) + '☆☆☆'.slice(0, 3 - st) + '</span>' + (i + 1) + '. ' + esc(u.title) + '</div><div class="track"><div style="width:' + (u.attempts ? Math.max(acc, 3) : 0) + '%;background:' + colorFor(acc, u.attempts) + '"></div></div><div class="num">' + (u.attempts ? acc + '% · ' + u.attempts : 'not started') + '</div></div>';
     }).join('');
   } else $('course').innerHTML = '<p class="empty">' + (prof && prof.goalType === 'quant' ? 'You are using the built-in quant bank (see topics below).' : 'No course yet. Build one in Setup.') + '</p>';
   function drawCoach(r) {
@@ -56,6 +57,22 @@
     }
   }
   drawCoach(store.sg_coach);
+
+  // Game: today's quests and badges
+  var G = window.SGGame;
+  if (G) {
+    var gm = G.game(s);
+    $('quests').innerHTML = gm.quests.map(function (q) {
+      var d = G.questDef(q.id), pct = Math.round(q.progress / d.goal * 100);
+      return '<div class="row" style="grid-template-columns:1fr 110px 84px"><div>' + (q.done ? '✅ ' : '📜 ') + esc(d.text) + '</div><div class="track"><div style="width:' + Math.max(pct, 3) + '%;background:' + (q.done ? '#3ddc97' : '#f5c451') + '"></div></div><div class="num">' + q.progress + '/' + d.goal + ' · +' + d.xp + '</div></div>';
+    }).join('') + '<p class="empty" style="margin-top:10px">Finish all 3 for a +50 XP bonus. New quests every day. Every 5th question is a 👑 boss question worth 2× XP. Get 3, 5 or 10 in a row for ×1.5, ×2 or ×3 XP.</p>';
+    var earned = Object.keys(gm.badges).length;
+    $('bcount').textContent = earned + ' / ' + G.BADGES.length;
+    $('badges').innerHTML = '<div class="bgrid">' + G.BADGES.map(function (b) {
+      var on = gm.badges[b.id];
+      return '<div class="bdg2' + (on ? ' on' : '') + '" title="' + esc(b.text) + '"><span>' + (on ? b.icon : '🔒') + '</span><b>' + esc(b.name) + '</b><small>' + esc(b.text) + '</small></div>';
+    }).join('') + '</div>';
+  }
   var fb = (s.feedback && s.feedback.log) || [];
   var ups = fb.filter(function (f) { return f.rating === 'up'; }).length, downs = fb.filter(function (f) { return f.rating === 'down'; }).length;
   var tagCount = {}; fb.forEach(function (f) { (f.tags || []).forEach(function (t) { tagCount[t] = (tagCount[t] || 0) + 1; }); });

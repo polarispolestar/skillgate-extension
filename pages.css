@@ -54,3 +54,12 @@ h2 { font-size: 15px; margin: 0 0 14px; color: #c8d3e0; }
 select, input[type=number] { font: inherit; background: #0a1018; color: #e6edf3; border: 1px solid #2a3a4e; border-radius: 8px; padding: 8px 10px; }
 .filters { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
 label { color: #b6c3d4; font-size: 13.5px; }
+
+/* game: badges and stars */
+.bgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+.bdg2 { border: 1px solid #1f2b3a; border-radius: 10px; padding: 9px; text-align: center; background: #0b1118; opacity: .55; }
+.bdg2.on { opacity: 1; border-color: #3a5068; background: linear-gradient(160deg, #13243a, #0f2a1f); }
+.bdg2 span { display: block; font-size: 22px; }
+.bdg2 b { display: block; font-size: 12.5px; margin-top: 4px; }
+.bdg2 small { display: block; color: #8b9bb0; font-size: 11px; margin-top: 3px; }
+.stars { color: #f5c451; letter-spacing: 1px; margin-right: 6px; font-size: 12px; }

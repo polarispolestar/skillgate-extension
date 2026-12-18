@@ -10,6 +10,11 @@
   var dg = QG.daily(s);
   document.getElementById('today').textContent = dg.today + ' / ' + dg.goal + ' questions' + (dg.today >= dg.goal ? ' ✓' : '');
   document.getElementById('dstreak').textContent = dg.streak + (dg.streak === 1 ? ' day' : ' days');
+  if (window.SGGame) {
+    var gm = SGGame.game(s);
+    document.getElementById('quests').textContent = gm.quests.filter(function (q) { return q.done; }).length + ' / 3 done';
+    document.getElementById('badges').textContent = Object.keys(gm.badges).length + ' / ' + SGGame.BADGES.length;
+  }
   document.getElementById('rank').textContent = QG.rankOf(s.xp).title;
   document.getElementById('xp').textContent = s.xp;
   document.getElementById('acc').textContent = n ? Math.round(c / n * 100) + '% of ' + n : '—';
