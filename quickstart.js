@@ -3,7 +3,7 @@
    on-device AI model, saves the answers and builds the course. */
 (async function () {
   // Pages load from disk, but Chrome may still run an older SkillGate: reload it, then reopen this page.
-  var onDisk = await fetch('manifest.json').then(function (r) { return r.json(); }).catch(function () { return null; });
+  var onDisk = window.SG_WEB ? null : await fetch('manifest.json').then(function (r) { return r.json(); }).catch(function () { return null; });
   if (onDisk && onDisk.version !== chrome.runtime.getManifest().version) {
     document.body.innerHTML = '<p style="font:16px system-ui;color:#e6edf3;padding:40px">Updating SkillGate…</p>';
     var then = new URLSearchParams(location.search).get('then');
@@ -55,6 +55,12 @@
     document.querySelectorAll('[data-s]').forEach(function (b) { b.onclick = function () { var i = +b.dataset.s; pick.sites[i] = !pick.sites[i]; render(); }; });
     document.querySelectorAll('[data-l]').forEach(function (b) { b.onclick = function () { pick.level = +b.dataset.l; render(); }; });
   }
+  var WEB = !!window.SG_WEB; // website version: nothing to lock, just learn
+  if (WEB) {
+    $('sitesPanel').style.display = 'none';
+    $('levelQ').textContent = '2. What is your current level?';
+    $('qsSub').textContent = 'Answer 2 questions. Your free AI tutor builds a course for you, then teaches one idea at a time with a chart and a timed question.';
+  }
   $('goalOther').addEventListener('input', function () { if (this.value.trim()) { pick.goal = -1; render(); } });
   render();
 
@@ -74,7 +80,7 @@
     var domains = [];
     Object.keys(pick.sites).forEach(function (i) { if (pick.sites[i]) domains = domains.concat(SITES[i].domains); });
     if (!g) return status('Pick what you want to train for (question 1).', 'bad');
-    if (!domains.length) return status('Pick at least one site to lock (question 2).', 'bad');
+    if (!domains.length && !WEB) return status('Pick at least one site to lock (question 2).', 'bad');
     var btn = this; btn.disabled = true;
 
     // Both need this click, so start them before anything is awaited.
@@ -95,20 +101,21 @@
       if (!hasKey) await chrome.storage.local.set({ sg_secrets: { model: 'local' } });
       await send({ type: 'clearQueue' });
       await send({ type: 'syncBlocking' });
-      if (!granted) { btn.disabled = false; return status('Chrome needs your permission to lock those sites. Click "Start learning" again and choose Allow.', 'bad'); }
+      if (!granted && !WEB) { btn.disabled = false; return status('Chrome needs your permission to lock those sites. Click "Start learning" again and choose Allow.', 'bad'); }
 
       try { await modelP; }
       catch (e) {
         btn.disabled = false;
-        return status('Your sites are locked, but Chrome\'s free AI could not start: ' + esc((e && e.message) || e) +
+        return status((WEB ? 'Your answers are saved, but the free AI could not start in this browser: ' : 'Your sites are locked, but Chrome\'s free AI could not start: ') + esc((e && e.message) || e) +
           '. Until then you get built-in finance questions. To use Claude instead, open <a href="onboarding.html">Full setup</a>.', 'bad');
       }
       status('<span class="spin"></span>Your tutor is writing your course for <b>' + esc(g.goal) + '</b>. This can take a minute or two…');
       var r = await send({ type: 'autoCourse' });
       if (!r.ok) { btn.disabled = false; return status('Course failed: ' + esc(r.error) + ' Click "Start learning" to try again.', 'bad'); }
       var names = SITES.filter(function (x, i) { return pick.sites[i]; }).map(function (x) { return x.label; }).join(', ');
-      status('<b>You\'re all set.</b> Course: ' + esc(r.data.title) + ' (' + r.data.units.length + ' units). ' + esc(names) +
-        ' ' + (domains.length > 1 ? 'are' : 'is') + ' now locked. Open one and your first lesson appears. <a href="dashboard.html">See my course</a>', 'ok');
+      status('<b>You\'re all set.</b> Course: ' + esc(r.data.title) + ' (' + r.data.units.length + ' units). ' +
+        (WEB ? '<a class="btn primary" href="practice.html" style="margin-left:6px">Start my first lesson</a> <a href="dashboard.html">See my course</a>'
+             : esc(names) + ' ' + (domains.length > 1 ? 'are' : 'is') + ' now locked. Open one and your first lesson appears. <a href="dashboard.html">See my course</a>'), 'ok');
       btn.textContent = 'Update my answers'; btn.disabled = false;
     })();
   });

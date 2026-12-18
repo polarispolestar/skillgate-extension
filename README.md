@@ -38,6 +38,21 @@ The free AI needs Chrome 138 or newer, about 22 GB of free disk space, and 16 GB
 
 If the AI is slow or down, you can answer a built-in finance question instead. You are never stuck.
 
+## Website version
+
+There is also a website version. It has the same lessons, charts, questions and progress page. It can't lock other sites, because only an extension can do that. It is good for computers where you can't add extensions.
+
+The website is built from the same files by `web/build.mjs`. To publish it, run `node web/publish.mjs`. That puts the site on the `gh-pages` branch, and GitHub Pages serves it from there.
+
+To try it on your own computer:
+
+```
+node web/build.mjs
+python -m http.server 8000 --directory _site
+```
+
+Then open http://localhost:8000.
+
 ## Install
 
 1. Download this repo. Click **Code**, then **Download ZIP**, then unzip it.
@@ -70,6 +85,7 @@ Want more options? Use **Full setup**. It has every exam and job, other language
 - `quickstart.*`, `onboarding.*`: the 3-question setup and the full setup.
 - `dashboard.*`, `practice.*`, `popup.*`: the Progress page, the Practice page and the toolbar popup.
 - `catalog.js`: the list of exams, jobs, skills, people and sites.
+- `web/`: the website version. `web-shim.js` stands in for the Chrome extension features, and `build.mjs` puts the site together.
 
 ## Turning it off
 

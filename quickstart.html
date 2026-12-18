@@ -30,7 +30,7 @@
 <div class="wrap" style="max-width:860px">
   <div class="nav"><div class="brand"><i></i>SkillGate</div><a class="on" href="quickstart.html">Quick start</a><a href="onboarding.html">Full setup</a><a href="dashboard.html">Progress</a><a href="practice.html">Practice</a></div>
   <h1>Welcome to SkillGate</h1>
-  <p class="sub">Answer 3 questions. Every time you open a locked site, a free AI tutor teaches you one concept and asks one timed question. Answer it to unlock the site for 5 minutes.</p>
+  <p class="sub" id="qsSub">Answer 3 questions. Every time you open a locked site, a free AI tutor teaches you one concept and asks one timed question. Answer it to unlock the site for 5 minutes.</p>
 
   <div class="panel q">
     <h2>1. What do you want to train for?</h2>
@@ -39,14 +39,14 @@
     <input class="other" id="goalOther" placeholder="Something else? Type it here">
   </div>
 
-  <div class="panel q">
+  <div class="panel q" id="sitesPanel">
     <h2>2. Which sites should be locked?</h2>
     <p class="hint">Pick any.</p>
     <div class="opts" id="sites"></div>
   </div>
 
   <div class="panel q">
-    <h2>3. What is your current level?</h2>
+    <h2 id="levelQ">3. What is your current level?</h2>
     <p class="hint">Questions start here and get harder as you improve.</p>
     <div class="opts" id="level"></div>
   </div>

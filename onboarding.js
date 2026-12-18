@@ -1,7 +1,7 @@
 (async function () {
   // Loaded from disk even when Chrome still runs an older SkillGate: reload it so the new version starts.
   // Pages load from disk, but Chrome may still run an older SkillGate: reload it, then reopen this page.
-  var onDisk = await fetch('manifest.json').then(function (r) { return r.json(); }).catch(function () { return null; });
+  var onDisk = window.SG_WEB ? null : await fetch('manifest.json').then(function (r) { return r.json(); }).catch(function () { return null; });
   if (onDisk && onDisk.version !== chrome.runtime.getManifest().version) {
     document.body.innerHTML = '<p style="font:16px system-ui;color:#e6edf3;padding:40px">Updating SkillGate…</p>';
     await chrome.storage.local.set({ sg_reopen: location.pathname.slice(1) + location.search });
@@ -36,7 +36,8 @@
   var groupFilter = null, step = 0;
 
   function steps() {
-    return d.goalType === 'quant' ? ['Goal type', 'Your goal', 'About you', 'Sites to block'] : ['Goal type', 'Your goal', 'About you', 'Sites to block', 'AI tutor', 'Your course'];
+    var all = d.goalType === 'quant' ? ['Goal type', 'Your goal', 'About you', 'Sites to block'] : ['Goal type', 'Your goal', 'About you', 'Sites to block', 'AI tutor', 'Your course'];
+    return window.SG_WEB ? all.filter(function (x) { return x !== 'Sites to block'; }) : all; // the website has nothing to lock
   }
   function renderSteps() {
     $('steps').innerHTML = steps().map(function (s, i) { return '<button data-s="' + i + '" class="' + (i === step ? 'on' : i < step ? 'done' : '') + '">' + (i + 1) + '. ' + s + '</button>'; }).join('');
@@ -204,7 +205,7 @@
     if (!r.ok) { st.className = 'status bad'; st.textContent = 'Course failed: ' + r.error + ' Click the button to try again.'; return; }
     send({ type: 'syncBlocking' });
     stage.innerHTML = '<h2>You\'re all set</h2><p>Course: <b>' + esc(r.data.title) + '</b> (' + r.data.units.length + ' units).</p>' +
-      '<p>Instagram and LinkedIn are now locked. Open one and your first lesson appears.</p>' +
+      (window.SG_WEB ? '<p>Your first lessons are being written now.</p>' : '<p>Your sites are now locked. Open one and your first lesson appears.</p>') +
       '<p><a class="btn primary" href="dashboard.html">See my course and progress</a></p>';
     back.style.display = 'none'; next.style.display = 'none';
   }
@@ -250,9 +251,9 @@
       var info = r.ok ? r.data : { registered: 0, missing: d.blocked.length };
       stage.innerHTML = '<h2>You\'re set</h2>' +
         (granted ? '' : '<p class="status bad">Chrome permission was not granted, so blocking is off. Click Finish again and choose Allow.</p>') +
-        '<p>Locked sites: <b>' + esc(d.blocked.join(', ')) + '</b> (' + info.registered + ' active' + (info.missing ? ', ' + info.missing + ' still need permission' : '') + ').</p>' +
+        (window.SG_WEB ? '' : '<p>Locked sites: <b>' + esc(d.blocked.join(', ')) + '</b> (' + info.registered + ' active' + (info.missing ? ', ' + info.missing + ' still need permission' : '') + ').</p>') +
         '<p>Goal: <b>' + esc(d.goal) + '</b>. ' + (d.goalType === 'quant' ? 'Questions come from the built-in quant bank.' : 'Your tutor is preparing your first lessons now.') + '</p>' +
-        '<p class="note2">Open any locked site to start. Already-open tabs were reloaded.</p>' +
+        (window.SG_WEB ? '' : '<p class="note2">Open any locked site to start. Already-open tabs were reloaded.</p>') +
         '<div class="filters"><a class="btn primary" href="practice.html">Try a lesson now</a><a class="btn" href="dashboard.html">Progress</a></div>';
       back.style.display = 'none'; next.style.display = 'none';
       if (granted) { step = steps().length; renderSteps(); }

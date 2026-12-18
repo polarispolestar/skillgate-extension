@@ -23,7 +23,7 @@
   var prof = s.profile, cur = s.curriculum, memo = store.sg_memo || {}, aiOn = !!(prof && prof.goalType !== 'quant' && store.sg_secrets && (store.sg_secrets.apiKey || store.sg_secrets.model === 'local'));
   $('goalPanel').innerHTML = prof
     ? '<h2>Training for: ' + esc(prof.goal) + '</h2><p class="sub" style="margin:0 0 10px">' + esc([prof.level, prof.region, prof.language, prof.deadline ? 'target ' + prof.deadline : ''].filter(Boolean).join(' · ')) +
-      '. Locked sites: ' + esc((s.blocked || []).join(', ') || 'none') + '.</p><a class="btn" href="onboarding.html">Change goal or sites</a> <a class="btn primary" href="practice.html">Take a lesson now</a>'
+      (window.SG_WEB ? '.</p>' : '. Locked sites: ' + esc((s.blocked || []).join(', ') || 'none') + '.</p>') + '<a class="btn" href="quickstart.html">' + (window.SG_WEB ? 'Change goal' : 'Change goal or sites') + '</a> <a class="btn primary" href="practice.html">Take a lesson now</a>'
     : '<h2>Finish setup</h2><p class="sub">Pick your goal and the sites to lock.</p><a class="btn primary" href="quickstart.html">Open setup</a>';
   if (aiOn) {
     var stt = store.sg_status || {}, ready = (store.sg_queue || []).length;
@@ -77,6 +77,7 @@
     [n, 'Questions answered'], [pct(correct, n) + '%', 'Accuracy'], [s.streak + ' / ' + s.bestStreak, 'Streak / best'],
     [avgT.toFixed(0) + 's', 'Avg time per question'], [hints.toFixed(2), 'Hints per question'], [s.unlocks, 'Unlocks earned'], [QG.daily(s).today + ' / ' + QG.daily(s).goal, 'Questions today'], [QG.daily(s).streak + 'd', 'Daily-goal streak']
   ];
+  if (window.SG_WEB) kpis = kpis.filter(function (k) { return k[1] !== 'Unlocks earned'; });
   $('kpis').innerHTML = kpis.map(function (k) { return '<div class="panel kpi"><div class="v">' + k[0] + '</div><div class="l">' + k[1] + '</div></div>'; }).join('');
 
   // Topics
@@ -127,7 +128,7 @@
   var withHint = A.filter(function (a) { return a.hints > 0; }), withHintAcc = pct(withHint.filter(function (a) { return a.correct; }).length, withHint.length);
   var slowest = topics.filter(function (t) { return tstat[t].n; }).sort(function (a, b) { return tstat[b].time / tstat[b].n - tstat[a].time / tstat[a].n; })[0];
   var hl = [];
-  if (!n) hl.push('No questions answered yet. Open a locked site or the Practice page to start.');
+  if (!n) hl.push(window.SG_WEB ? 'No questions answered yet. Open Learn to start.' : 'No questions answered yet. Open a locked site or the Practice page to start.');
   else {
     hl.push('Timed out on <b>' + timeouts + '</b> of ' + n + ' questions (' + pct(timeouts, n) + '%).' + (pct(timeouts, n) > 15 ? ' Commit to an estimate earlier: interviewers prefer a reasoned answer to silence.' : ''));
     hl.push('Accuracy without hints: <b>' + noHintAcc + '%</b> (' + noHint.length + ') · with hints: <b>' + withHintAcc + '%</b> (' + withHint.length + ').');
@@ -164,6 +165,7 @@
 
   // Settings
   $('unlockMin').value = s.settings.unlockMinutes;
+  if (window.SG_WEB) { $('remind').parentNode.style.display = 'none'; $('unlockMin').parentNode.style.display = 'none'; }
   $('dailyGoal').value = s.settings.dailyGoal || 10;
   $('remind').value = s.settings.reminders === false ? 'off' : String(s.settings.reminderHour == null ? 19 : s.settings.reminderHour);
   $('startLevel').value = String(s.settings.startLevel);
