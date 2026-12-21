@@ -7,6 +7,7 @@ const STATE_KEY = 'quantgate_state_v1';   // learner progress (shared with pages
 const SECRET_KEY = 'sg_secrets';          // { apiKey, model }
 const QUEUE_KEY = 'sg_queue';             // prefetched lessons
 const MEMO_KEY = 'sg_memo';               // { memo, bias, seen }
+const LESSON_V = 2;                       // lesson format: 2 = seven scenes
 const queueSize = (secrets) => (secrets && secrets.model === 'local' ? 4 : 2); // the free model is slower, so keep more ready
 
 async function getKey(k, fallback) { const r = await chrome.storage.local.get(k); return r[k] == null ? fallback : r[k]; }
@@ -37,7 +38,8 @@ async function generateLesson(level) {
   if (!state.profile) throw new Error('Finish Setup first.');
   if (!state.curriculum || !state.curriculum.units || !state.curriculum.units.length) throw new Error('No course yet. Open Setup and build your course.');
   const unit = pickUnit(state);
-  const recentTitles = (state.attempts || []).filter((a) => a.ai).slice(-12).map((a) => a.concept).filter(Boolean);
+  const queued = (await getKey(QUEUE_KEY, [])).map((x) => x.lesson.concept_title);
+  const recentTitles = (state.attempts || []).filter((a) => a.ai).slice(-12).map((a) => a.concept).concat(queued).filter(Boolean);
   const mistakes = (state.aiMistakes || []).slice(0, 5);
   const due = (state.aiMistakes || []).filter((m) => !m.reviewed && Date.now() - m.at > 10 * 60000);
   const review = due.length && Math.random() < 0.3 ? due[0] : null;
@@ -46,27 +48,38 @@ async function generateLesson(level) {
     unit, level, format: pickFormat(state.profile), recentTitles, mistakes, memo: memo.memo,
     review: review ? review.concept + ' (their mistake: ' + review.mistake + ')' : null
   };
-  // The free on-device model makes more mistakes: re-solve each MCQ / numeric question independently
-  // and only keep questions whose answer key survives the check (up to 3 tries).
+  const local = secrets.model === 'local', started = Date.now();
   let lesson;
-  const check = secrets.model === 'local', started = Date.now();
-  for (let attempt = 0; attempt < (check ? 3 : 1); attempt++) {
-    await setKey('sg_status', { at: Date.now(), step: 'writing lesson ' + (attempt + 1) });
-    lesson = await AI.writeLesson(args);
-    await setKey('sg_status', { at: Date.now(), step: 'checking lesson ' + (attempt + 1), format: lesson.question.format });
-    if (!check || lesson.question.format === 'short') break;
-    if (waiting) { lesson.pendingCheck = true; break; } // someone is waiting: show it now, check it while they read
-    const ok = await answerHolds(secrets, state.profile, lesson.question).catch(() => null);
-    lesson.verified = ok === true;
-    if (ok !== false) break;
+  if (!local) lesson = await AI.writeLesson(args);
+  else {
+    await setKey('sg_status', { at: Date.now(), step: 'writing a lesson' });
+    lesson = await AI.openLesson(args);
+    // Someone is waiting: let them start on the first scenes now. The page asks for the rest (finishShown).
+    if (!waiting) lesson = await closeAndCheck(secrets, state.profile, unit.title, level, args.format, lesson);
   }
-  if (check && lesson.question.format !== 'short' && !lesson.verified && !lesson.pendingCheck) lesson.unverified = true;
   await setKey('sg_speed', { ms: Date.now() - started, at: Date.now() });
   return {
-    id: 'ai-' + Date.now() + '-' + Math.floor(Math.random() * 1e6),
+    v: LESSON_V, format: args.format, id: 'ai-' + Date.now() + '-' + Math.floor(Math.random() * 1e6),
     curriculumId: state.curriculum.id, unitId: unit.id, unitTitle: unit.title, level,
     review: review ? review.id : null, createdAt: Date.now(), lesson
   };
+}
+
+/* The free on-device model makes more mistakes: re-solve each MCQ / numeric question independently and
+   only keep questions whose answer key survives the check (up to 3 tries). The opening is kept. */
+async function closeAndCheck(secrets, profile, unitTitle, level, format, opening) {
+  let lesson;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    lesson = await AI.closeLesson({ model: secrets.model, profile, unitTitle, level, format, opening });
+    if (lesson.question.format === 'short') return lesson;
+    if (waiting) { lesson.pendingCheck = true; return lesson; } // show it now, check it while they read
+    await setKey('sg_status', { at: Date.now(), step: 'checking a question' });
+    const ok = await answerHolds(secrets, profile, lesson.question).catch(() => null);
+    if (ok) { lesson.verified = true; return lesson; }
+    if (ok === null) break;
+  }
+  lesson.unverified = true;
+  return lesson;
 }
 
 async function answerHolds(secrets, profile, q) {
@@ -91,7 +104,7 @@ async function refill(level) {
 async function refillNow(level) {
   try {
     const state = await getState();
-    let q = (await getKey(QUEUE_KEY, [])).filter((x) => x.curriculumId === (state.curriculum && state.curriculum.id) && Date.now() - x.createdAt < 3 * 86400000);
+    let q = (await getKey(QUEUE_KEY, [])).filter((x) => x.v === LESSON_V && x.curriculumId === (state.curriculum && state.curriculum.id) && Date.now() - x.createdAt < 3 * 86400000);
     const size = queueSize(await getKey(SECRET_KEY, {}));
     while (q.length < size) {
       current = generateLesson(Math.min(5, level + (q.length >> 1))).then(async (item) => {
@@ -99,7 +112,7 @@ async function refillNow(level) {
         await setKey(QUEUE_KEY, q);
       });
       try { await current; } finally { current = null; }
-      if (q.some((x) => x.lesson.pendingCheck)) break; // let the learner's own check go first
+      if (q.some((x) => x.lesson.pendingCheck || x.lesson.partial)) break; // let the learner's own check go first
       q = await getKey(QUEUE_KEY, []); // one may have been taken meanwhile
     }
     await setKey('sg_status', { at: Date.now(), step: 'refill ok', size: q.length });
@@ -115,7 +128,7 @@ async function takeReady(level) {
   let best = -1;
   q.forEach((x, i) => {
     const d = Math.abs(x.level - level);
-    if (x.curriculumId === cid && d <= 2 && Date.now() - x.createdAt < 3 * 86400000 && (best < 0 || d < Math.abs(q[best].level - level))) best = i;
+    if (x.v === LESSON_V && x.curriculumId === cid && d <= 2 && Date.now() - x.createdAt < 3 * 86400000 && (best < 0 || d < Math.abs(q[best].level - level))) best = i;
   });
   if (best < 0) return null;
   const item = q.splice(best, 1)[0];
@@ -132,8 +145,20 @@ async function takeLesson(level) {
       if (!item) item = await keepAlive(() => generateLesson(level));
     } finally { waiting--; }
   }
-  if (!item.lesson.pendingCheck) refill(Math.min(5, level + 1)); // keep the next lessons ready
+  if (!item.lesson.pendingCheck && !item.lesson.partial) refill(Math.min(5, level + 1)); // keep the next lessons ready
   return item;
+}
+
+// Writes the last scenes and the question for a lesson the learner has already started reading.
+async function finishShown(m) {
+  const [state, secrets] = await Promise.all([getState(), getKey(SECRET_KEY, {})]);
+  const lesson = await keepAlive(() => AI.closeLesson({ model: secrets.model, profile: state.profile, unitTitle: m.unitTitle, level: m.level, format: m.format, opening: m.opening }));
+  if (lesson.question.format === 'short') refill(Math.min(5, m.level + 1)); else lesson.pendingCheck = true;
+  return lesson;
+}
+async function explain(m) {
+  const [state, secrets] = await Promise.all([getState(), getKey(SECRET_KEY, {})]);
+  return keepAlive(() => AI.explainSimpler({ apiKey: secrets.apiKey, model: secrets.model || 'claude-opus-5-5', profile: state.profile, concept: m.concept, part: String(m.part).slice(0, 3000), stuck: String(m.stuck || '').slice(0, 500) }));
 }
 
 // Checks the answer key of a lesson that was shown before its check, then refills the queue.
@@ -179,7 +204,7 @@ async function syncBlocking(reloadTabs) {
   if (!matches.length) return { registered: 0, missing: domains.length };
   await chrome.scripting.registerContentScripts([{
     id: 'skillgate', matches, runAt: 'document_start', allFrames: false, persistAcrossSessions: true,
-    js: ['questions.js', 'game.js', 'quiz.js', 'learn.js', 'content.js']
+    js: ['questions.js', 'game.js', 'quiz.js', 'teach.js', 'learn.js', 'content.js']
   }]);
   // Cover tabs that are already open on these sites.
   if (!reloadTabs) return { registered: matches.length, missing: domains.length - matches.length };
@@ -217,6 +242,8 @@ const handlers = {
   open: async (m) => { if (/^(dashboard|practice|onboarding|quickstart)\.html(\?.*)?$/.test(m.page)) await chrome.tabs.create({ url: chrome.runtime.getURL(m.page) }); return {}; },
   lesson: async (m) => takeLesson(m.level || 3),
   verify: async (m) => verifyShown(m),
+  finish: async (m) => finishShown(m),
+  explain: async (m) => explain(m),
   prefetch: async (m) => { refill(m.level || 3); return {}; },
   grade: async (m) => {
     const [state, secrets] = await Promise.all([getState(), getKey(SECRET_KEY, {})]);

@@ -1,4 +1,4 @@
-/* SkillGate lesson UI: teach → visual → timed quiz → solution → feedback.
+/* SkillGate lesson UI: seven-scene lesson (teach.js) → timed quiz → solution → feedback.
    Falls back to the built-in quant bank (QuantGate.mount) when the AI tutor is not set up or fails. */
 (function (global) {
   var QG = global.QuantGate, esc = QG.esc, fmtTime = QG.fmtTime;
@@ -79,6 +79,7 @@ details.again summary{cursor:pointer;color:#8fb8e8;font-size:13.5px;margin-top:1
 
   /* ---------------- visuals ---------------- */
   function num(v) { return Math.abs(v) >= 1000 ? Math.round(v).toLocaleString('en-US') : String(Math.round(v * 1000) / 1000); }
+  function withUnit(x, u) { return /^[$£€₹¥]$/.test(u || '') ? (x < 0 ? '-' : '') + u + num(Math.abs(x)) : num(x) + (u === '%' ? '%' : u ? ' ' + u : ''); }
   function renderVisual(v) {
     if (!v || v.kind === 'none') return '';
     var body = '';
@@ -87,7 +88,7 @@ details.again summary{cursor:pointer;color:#8fb8e8;font-size:13.5px;margin-top:1
       for (var i = 0; i < n; i++) mx = Math.max(mx, Math.abs(v.values[i]));
       for (i = 0; i < n; i++) {
         var w = mx ? Math.abs(v.values[i]) / mx * 100 : 0;
-        body += '<div class="vbar"><span>' + esc(v.labels[i]) + '</span><div class="t"><div class="' + (v.values[i] < 0 ? 'neg' : '') + '" style="width:' + Math.max(w, 1) + '%"></div></div><span class="n">' + esc(num(v.values[i])) + (v.series_name ? ' ' + esc(v.series_name) : '') + '</span></div>';
+        body += '<div class="vbar"><span>' + esc(v.labels[i]) + '</span><div class="t"><div class="' + (v.values[i] < 0 ? 'neg' : '') + '" style="width:' + Math.max(w, 1) + '%"></div></div><span class="n">' + esc(withUnit(v.values[i], v.series_name)) + '</span></div>';
       }
     } else if (v.kind === 'line' && v.values.length > 1) {
       var vals = v.values.slice(0, 40), W = 600, H = 220, P = 34;
@@ -183,7 +184,7 @@ details.again summary{cursor:pointer;color:#8fb8e8;font-size:13.5px;margin-top:1
     if (!aiUsable(ctx)) return QG.mount(root, opts);
 
     var mode = opts.mode || 'practice', site = opts.siteName || 'this site';
-    root.innerHTML = '<style>' + QG.CSS + CSS + (global.SGGame ? global.SGGame.CSS : '') + '</style><div class="qg ' + (mode === 'gate' ? 'gate' : '') + '"><div class="card"></div><div class="note"></div></div>';
+    root.innerHTML = '<style>' + QG.CSS + CSS + global.SGTeach.CSS + (global.SGGame ? global.SGGame.CSS : '') + '</style><div class="qg ' + (mode === 'gate' ? 'gate' : '') + '"><div class="card"></div><div class="note"></div></div>';
     var card = root.querySelector('.card'), note = root.querySelector('.note');
     var state, item, level, started, timerId = null, hintsUsed = 0, finished = false;
 
@@ -221,7 +222,7 @@ details.again summary{cursor:pointer;color:#8fb8e8;font-size:13.5px;margin-top:1
       ctx = await context();
       level = computeLevel(); item = null; setNote();
       card.innerHTML = header() + '<div class="loading"><span class="spin"></span>Your AI tutor is preparing a level ' + level + ' lesson for <b>' + esc(state.profile.goal) +
-        '</b>…<div class="muted" style="margin-top:10px">Usually ready instantly; a fresh lesson can take up to a minute.</div><div class="slow"></div></div>' + footer();
+        '</b>…<div class="muted" style="margin-top:10px">Usually ready instantly; a fresh one takes a few seconds to start.</div><div class="slow"></div></div>' + footer();
       wire();
       var slowT = setTimeout(function () {
         var el = card.querySelector('.slow');
@@ -258,16 +259,21 @@ details.again summary{cursor:pointer;color:#8fb8e8;font-size:13.5px;margin-top:1
         (item.lesson.verified ? '<span class="chk" title="The tutor solved this question a second time and got the same answer">✓ double-checked</span>' : '') + (extra || '') + '</div>';
     }
 
+    // The lesson itself: seven scenes told by teach.js.
     function learn() {
-      var L = item.lesson;
-      card.innerHTML = header() + meta('<span class="chip">Learn</span>') +
-        '<div class="body"><h2 class="ct">' + esc(L.concept_title) + '</h2><p class="expl">' + esc(L.explanation) + '</p>' +
-        renderVisual(L.visual) +
-        '<ul class="kp">' + L.key_points.map(function (k) { return '<li>' + esc(k) + '</li>'; }).join('') + '</ul>' +
-        (L.example ? '<h4>Example</h4><div class="ex">' + esc(L.example) + '</div>' : '') +
-        '<div class="actions"><button class="primary" data-x="quiz">I\'ve got it: quiz me (timed)</button></div></div>' + footer();
+      var it = item;
+      card.innerHTML = header() + meta('<span class="chip">Learn</span>') + '<div class="body"></div>' + footer();
       wire();
-      var b = card.querySelector('[data-x="quiz"]'); b.addEventListener('click', quiz); setTimeout(function () { b.focus(); }, 30);
+      var player = global.SGTeach.play({ el: card.querySelector('.body'), lesson: it.lesson, send: send, renderVisual: renderVisual, onQuiz: quiz, onRetry: function () { finishWriting(it, player); } });
+      if (it.lesson.partial) finishWriting(it, player);
+    }
+    // Only the opening was ready: fetch the remaining scenes and the question while the learner reads it.
+    async function finishWriting(it, player) {
+      var r = await send({ type: 'finish', opening: it.lesson, unitTitle: it.unitTitle, level: it.level, format: it.format }, 180000);
+      if (item !== it) return;
+      if (!r.ok) return player.fail(r.error);
+      it.lesson = r.data; player.update(it.lesson);
+      if (it.lesson.pendingCheck) checkWhileReading(it);
     }
 
     function quiz() {
@@ -283,7 +289,7 @@ details.again summary{cursor:pointer;color:#8fb8e8;font-size:13.5px;margin-top:1
       card.innerHTML = header() + meta('<span class="timer">' + fmtTime(limit) + '</span>') + '<div class="bar"><div></div></div>' +
         '<div class="body">' + (G ? G.chipsHTML(state, item.boss) : '') + '<p class="qtext" style="white-space:pre-wrap">' + esc(q.prompt) + '</p>' + input + '<div class="err"></div>' +
         '<div class="hints"><button type="button" data-h="0">Hint 1</button><button type="button" data-h="1" disabled>Hint 2</button></div><div class="hintbox"></div>' +
-        '<details class="again"><summary>Look at the lesson again (the clock keeps running)</summary><div class="expl" style="margin-top:8px">' + esc(item.lesson.explanation) + '</div>' + renderVisual(item.lesson.visual) + '</details></div>' + footer();
+        '<details class="again"><summary>Look at the lesson again (the clock keeps running)</summary><div style="margin-top:8px">' + global.SGTeach.summaryHTML(item.lesson, renderVisual) + '</div></details></div>' + footer();
       wire();
       var err = card.querySelector('.err');
       if (q.format === 'mcq') {
@@ -354,10 +360,18 @@ details.again summary{cursor:pointer;color:#8fb8e8;font-size:13.5px;margin-top:1
         (aiFeedback ? '<h4>Tutor feedback</h4><div class="lesson">' + esc(aiFeedback) + '</div>' : '') +
         '<h4>Solution</h4><div class="sol" style="white-space:pre-wrap">' + esc(q.solution) + '</div>' +
         (item.lesson.unverified || item.lesson.pendingCheck ? '<div class="mist" style="margin-top:10px">Heads up: the free tutor could not confirm this answer when it double-checked. If it looks wrong, rate it "Possible error in lesson" below.</div>' : '') +
+        (correct ? '' : '<div class="actions" style="margin:10px 0 0"><button data-x="why">Explain it another way</button></div><div class="whybox"></div>') +
         (q.common_mistake ? '<h4>Common mistake</h4><div class="mist">' + esc(q.common_mistake) + '</div>' : '') +
         '<h4>Remember</h4><div class="lesson">' + esc(L.key_points.join(' · ')) + '</div>' +
         feedbackBox() + '<div class="actions">' + btns + '</div></div>' + footer();
       wire(); wireFeedback(correct);
+      var wb = card.querySelector('[data-x="why"]');
+      if (wb) wb.addEventListener('click', async function () {
+        var box = card.querySelector('.whybox'); wb.disabled = true;
+        box.innerHTML = '<div class="sc" style="margin-top:12px"><div class="again"><span class="spin"></span>Finding a simpler way to say it…</div></div>';
+        var r = await send({ type: 'explain', concept: L.concept_title, part: 'Question: ' + q.prompt + '\nCorrect answer: ' + q.answer_text + '\nSolution: ' + q.solution, stuck: timedOut ? 'ran out of time' : answerText });
+        box.querySelector('.again').innerHTML = global.SGTeach.againHTML(r); if (!r.ok) wb.disabled = false;
+      });
       var nb = card.querySelector('[data-x="next"]'), ub = card.querySelector('[data-x="unlock"]'), ob = card.querySelector('[data-x="off"]');
       if (nb) nb.addEventListener('click', load);
       if (ob) ob.addEventListener('click', offline);

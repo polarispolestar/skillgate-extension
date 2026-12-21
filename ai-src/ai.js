@@ -64,29 +64,45 @@ const S = { type: 'string' };
 const SA = { type: 'array', items: { type: 'string' } };
 function obj(props) { return { type: 'object', additionalProperties: false, required: Object.keys(props), properties: props }; }
 
-const LESSON_SCHEMA = obj({
+const N = { type: 'number' };
+const VISUAL = {
+  kind: { type: 'string', enum: ['bar', 'line', 'pie', 'compare', 'balance', 'flow', 'timeline', 'table', 'formula', 'none'] },
+  title: S, caption: S, labels: SA, values: { type: 'array', items: N }, values2: { type: 'array', items: N },
+  series_name: S, series_name2: S, steps: SA, columns: SA, rows: { type: 'array', items: SA }
+};
+const EXPLORE = obj({
+  formula: S, y_label: S, x: obj({ symbol: S, label: S, min: N, max: N }),
+  sliders: { type: 'array', items: obj({ symbol: S, label: S, min: N, max: N, value: N }) }, try_this: S
+});
+/* A lesson is told in 7 scenes, one per teaching method. The first three open the lesson... */
+const OPENING = {
   concept_title: S,
-  explanation: S,
-  key_points: SA,
-  example: S,
-  visual: obj({
-    kind: { type: 'string', enum: ['bar', 'line', 'pie', 'compare', 'balance', 'flow', 'timeline', 'table', 'formula', 'none'] },
-    title: S, caption: S, labels: SA,
-    values: { type: 'array', items: { type: 'number' } },
-    values2: { type: 'array', items: { type: 'number' } },
-    series_name: S, series_name2: S, steps: SA, columns: SA,
-    rows: { type: 'array', items: SA }
-  }),
+  hook: obj({ situation: S, question: S }),                   // 1 inquiry
+  analogy: obj({ picture: S, links: SA }),                    // 2 analogy
+  visual: obj(VISUAL), notice: S, explore: EXPLORE            // 3 visualisation
+};
+/* ...and the last four finish it. */
+const CLOSING = {
+  terms: { type: 'array', items: obj({ symbol: S, meaning: S }) },
+  build: { type: 'array', items: obj({ say: S, math: S }) },  // 4 scaffolding
+  example: obj({ setup: S, steps: SA, answer: S }),           // 5 worked example
+  check: obj({ question: S, options: SA, why: S, correct_option: { type: 'integer' } }), // 6 Socratic check
+  trap: obj({ belief: S, truth: S }),
+  one_line: S, payoff: S, key_points: SA                      // 7 recall
+};
+const LESSON_SCHEMA = obj({
+  ...OPENING, ...CLOSING,
   question: obj({
     format: { type: 'string', enum: ['mcq', 'numeric', 'short'] },
     prompt: S, options: SA,
     correct_option: { type: 'integer' },
-    numeric_answer: { type: 'number' },
-    numeric_tolerance: { type: 'number' },
+    numeric_answer: N,
+    numeric_tolerance: N,
     answer_text: S, hints: SA, solution: S, common_mistake: S
   }),
   difficulty: { type: 'integer' }
 });
+const EXPLAIN_SCHEMA = obj({ simpler: S, tiny_example: S });
 
 const CURRICULUM_SCHEMA = obj({
   title: S, summary: S,
@@ -103,18 +119,25 @@ const MEMO_SCHEMA = obj({ memo: S, difficulty_bias: { type: 'integer' } });
 /* ---------------- prompts ---------------- */
 const TUTOR_SYSTEM = `You are an expert tutor inside a browser extension. It blocks distracting websites until the learner reads a short lesson and answers one question correctly, so every lesson must be short, focused and genuinely useful for the learner's stated goal.
 
-Each lesson teaches ONE concept:
-- explanation: under 150 words, plain text (no markdown), clear and concrete.
-- key_points: 3 to 5 crisp takeaways.
-- example: one worked example or real scenario.
-- visual: the single visual that best clarifies the concept.
-- question: one realistic question in the style of the learner's target, then hints, solution and common mistake.
+Each lesson teaches ONE concept so well that a motivated beginner could have discovered it themselves. Show why it must be true before naming or stating it. Never use a term or symbol before explaining it in everyday words. Every sentence follows from the one before. Talk to the learner as "you": warm, curious, precise, no filler and no hype. Tell the lesson in 7 scenes that form one continuous story, reusing the same situation and numbers:
+1. hook (inquiry): situation = a concrete, surprising scenario, 2 or 3 sentences. question = the puzzle it raises, which the learner can guess at but not yet answer. Do not reveal the answer or name the concept.
+2. analogy: picture = an everyday scene that works the same way, 2 to 4 sentences. links = 2 or 3 lines mapping it to the real idea, like "The bucket = your savings". Say where the analogy breaks if that could mislead.
+3. visual + notice: the one visual that makes the idea click. notice = 1 or 2 sentences telling the eye where to look and what that means. explore = an interactive graph when the idea is a formula with one input (see the rules below).
+4. build: 3 to 6 tiny steps that derive the idea from things the learner already knows. say = one thought in plain words, including WHY this step is allowed. math = the matching line of maths, or "" if none. terms = every symbol used in math with its plain meaning.
+5. example: setup = the numbers. steps = one small move per line with the reason. answer = the result and what it means in real life.
+6. check: a quick question that tests understanding, not memory, with 3 options and why explaining the right choice. trap = the belief most learners wrongly hold, then the truth and how to tell them apart.
+7. one_line: the whole idea in one plain sentence a 12-year-old could repeat. payoff: answer the opening puzzle using the idea. key_points: 3 crisp takeaways.
+Then question: one realistic question in the style of the learner's target, with hints, solution and common mistake. It must need only what the lesson taught.
+
+Write maths in plain text: ^ for powers, * for times, / for divide, sqrt( ).
 
 Accuracy matters more than anything. Only state facts you are confident are correct, and re-check every number in the example, solution and answer before finishing.
 
 Match the real format, syllabus and level of the learner's target. Examples: NEET/JEE/UPSC prelims style MCQs with 4 options; USMLE/PLAB clinical vignettes; SAT/ACT/GRE/GMAT item styles; Gaokao and CBSE board-exam styles; CFA vignettes; case interviews for consulting; mental math, probability and markets for quant trading; coding-interview reasoning and system design trade-offs for software roles; STAR-method behavioural prompts where relevant. Use the learner's region and language.
 
 For "become like" goals (for example Warren Buffett or Bill Gates), teach the publicly documented principles, methods and decisions associated with that person through applied scenarios. Never claim to be them and never invent quotes. Medical, legal and financial content is educational, not personal advice.
+
+Explore rules: formula = an expression for y using only x.symbol and the slider symbols, numbers, + - * / ^ ( ) and sqrt, exp, ln, abs, min, max; write every multiplication as *. Example: formula "P*(1+r/100)^t", x = {symbol "t", label "Years", min 0, max 30}, sliders P (100 to 1000, value 500) and r (0 to 15, value 7). 1 to 3 sliders with single-word symbols. try_this = one experiment to do and what to watch for. If no formula fits, leave formula, y_label and try_this empty, sliders [] and x with empty strings and zeros.
 
 Visual rules (fill unused fields with empty strings or empty arrays):
 - bar: compare quantities. labels + values (same length, max 10), series_name = unit.
@@ -160,40 +183,67 @@ Create 10 to 16 units that take this learner from their current level to their g
 
 /* The on-device model's speed depends mostly on how much it has to write, so it gets shorter
    instructions and a schema with only the fields this question format needs. */
-const LOCAL_TUTOR_SYSTEM = `You are an expert tutor. Write one short lesson that teaches ONE concept for the learner's goal, then one realistic question about it.
-Be brief. Accuracy matters most: only state facts you are sure of, and re-check every number. Plain text, no markdown.
-- explanation: under 80 words. key_points: exactly 3, under 12 words each. example: under 45 words.
-- visual: the one visual that best explains the concept. Include only the fields its kind needs:
+const LOCAL_TUTOR_SYSTEM = `You are the best teacher in the world. You teach ONE concept as a short story, so a beginner feels they discovered it. Show why it is true before you name it. Use everyday words. Explain every term before you use it. One thought per sentence. Speak to the learner as "you". Reuse the same situation and numbers all the way through.
+Be brief. Accuracy matters most: only state facts you are sure of, and re-check every number. No markdown. Write maths in plain text with * / ^ and sqrt( ).
+For "become like" goals, teach the person's public principles. Never claim to be them and never invent quotes. Content is educational, not personal advice.
+Difficulty 1 = fundamentals, 3 = typical real exam or interview question, 5 = hardest real questions.`;
+const LOCAL_OPENING = `Write the OPENING of the lesson.
+- hook: situation = a concrete, surprising scenario (under 40 words). question = the puzzle it raises. Do not give the answer.
+- analogy: picture = an everyday scene that works the same way (under 45 words). links = 2 or 3 lines like "The bucket = your savings".
+- visual: the one picture that makes it click. Include only the fields its kind needs:
   bar, line, pie: labels + values (same length, 2 to 8), series_name = unit. line also suits payoff diagrams.
   compare: labels, values, values2, series_name, series_name2 (before vs after).
   balance: columns ["Side","Item","Amount"], rows with Side "Assets", "Liabilities" or "Equity"; assets = liabilities + equity.
   flow: steps = 3 to 6 short boxes. timeline: steps like "When — what happened". formula: steps = equation lines.
   table: columns + rows (max 5 rows). none: if no visual helps.
-- question hints: exactly 2, under 20 words each, never giving the answer. solution: step by step, under 60 words. common_mistake: under 20 words.
-- difficulty 1 = fundamentals, 3 = typical real exam or interview question, 5 = hardest real questions.
-For "become like" goals, teach the person's public principles. Never claim to be them and never invent quotes. Content is educational, not personal advice.`;
+- notice: what to look at in the visual and what it means (under 30 words).
+- explore: include ONLY if the idea is a formula with one input. formula uses x.symbol and the slider symbols, for example "P*(1+r/100)^t" with x symbol "t" and sliders "P" and "r". Write every multiplication as *. try_this = one experiment to do.`;
+const LOCAL_CLOSING = `Here is the opening of the lesson. Write the REST, continuing the same story and numbers.
+- terms: each symbol you use in build, with its plain meaning (max 4).
+- build: 3 to 5 tiny steps that work the idea out from things the learner already knows. say = one thought with the reason (under 28 words). math = the matching line of maths, or "".
+- example: setup (under 30 words), steps = 2 to 4 short moves, each with its reason, answer = result and what it means.
+- check: a quick question testing understanding, 3 options, why = the reasoning (under 30 words), then correct_option as a 0-based index.
+- trap: belief = what most people wrongly think. truth = what is really true.
+- one_line: the idea in one sentence a 12-year-old could repeat. payoff: the answer to the opening puzzle (under 40 words). key_points: exactly 3, under 12 words each.
+- question: one realistic question that needs only what this lesson taught. hints: exactly 2, under 20 words each, never giving the answer. solution: step by step, under 60 words. common_mistake: under 20 words.`;
 const LOCAL_FORMAT = {
   mcq: 'Multiple choice: exactly 4 options based on real mistakes. Work out the solution first, then set correct_option to the 0-based index of the right option.',
   numeric: 'Numeric: work out the solution first, then set numeric_answer, an absolute numeric_tolerance for rounding, and answer_text with units.',
   short: 'Open question: answer_text is a model answer under 60 words with the points a grader should look for.'
 };
-function localLessonSchema(format) {
-  const v = LESSON_SCHEMA.properties.visual;
+function localClosingSchema(format) {
   const extra = format === 'mcq' ? { options: { type: 'array', items: S, minItems: 4, maxItems: 4 }, solution: S, correct_option: { type: 'integer' } }
-    : format === 'numeric' ? { solution: S, numeric_answer: { type: 'number' }, numeric_tolerance: { type: 'number' }, answer_text: S }
+    : format === 'numeric' ? { solution: S, numeric_answer: N, numeric_tolerance: N, answer_text: S }
       : { answer_text: S, solution: S };
-  return obj({ concept_title: S, explanation: S, key_points: SA, example: S,
-    visual: { ...v, required: ['kind', 'title'] }, question: obj({ prompt: S, ...extra, hints: SA, common_mistake: S }) });
+  return obj({ ...CLOSING, question: obj({ prompt: S, ...extra, hints: SA, common_mistake: S }) });
 }
-function fillLocalLesson(l, format, level) {
+const LOCAL_OPENING_SCHEMA = { ...obj({ ...OPENING, visual: { ...obj(VISUAL), required: ['kind', 'title'] } }), required: ['concept_title', 'hook', 'analogy', 'visual', 'notice'] };
+
+/* Free tutor, part 1: scenes 1 to 3. Short, so a learner who is waiting can start reading quickly. */
+export async function openLesson(args) {
+  const l = await structured({ model: args.model, system: LOCAL_TUTOR_SYSTEM, user: lessonRequest(args) + '\n\n' + LOCAL_OPENING, schema: LOCAL_OPENING_SCHEMA });
+  return { ...sanitizeOpening(l), difficulty: args.level, partial: true };
+}
+/* Free tutor, part 2: scenes 4 to 7 and the timed question. */
+export async function closeLesson({ model, profile, unitTitle, level, format, opening }) {
+  const o = { concept_title: opening.concept_title, hook: opening.hook, analogy: opening.analogy, notice: opening.notice };
+  const l = await structured({ model, system: LOCAL_TUTOR_SYSTEM, schema: localClosingSchema(format),
+    user: profileText(profile) + '\nUnit: ' + unitTitle + '\nTarget difficulty: ' + level + ' of 5\n\n' + LOCAL_CLOSING + '\n- ' + LOCAL_FORMAT[format] + '\n\nOpening:\n' + JSON.stringify(o) });
   const q = l.question, options = q.options || [];
-  return { ...l, difficulty: level,
-    visual: { kind: 'none', title: '', caption: '', labels: [], values: [], values2: [], series_name: '', series_name2: '', steps: [], columns: [], rows: [], ...l.visual },
-    question: { options, correct_option: 0, numeric_answer: 0, numeric_tolerance: 0, ...q, format, answer_text: q.answer_text || options[q.correct_option] || '' } };
+  const { partial, ...open } = opening;
+  return sanitizeLesson({ ...open, ...l,
+    question: { options, correct_option: 0, numeric_answer: 0, numeric_tolerance: 0, ...q, format, answer_text: q.answer_text || options[q.correct_option] || '' } });
 }
 
-export async function writeLesson({ apiKey, model, profile, unit, level, format, recentTitles, mistakes, memo, review }) {
-  const user = profileText(profile) + `
+/* "I don't get it yet": says one part of a lesson again, more simply. */
+export async function explainSimpler({ apiKey, model, profile, concept, part, stuck }) {
+  const system = 'You are a patient, brilliant teacher. A learner did not understand part of a lesson. Explain that part again in a DIFFERENT way: shorter sentences, everyday words, no jargon, one idea at a time, and find the hidden step they are probably missing. simpler: under 90 words. tiny_example: the smallest possible example with easy numbers, under 45 words. Be accurate. No markdown. Write in the learner\'s language.';
+  const user = 'Learner: ' + profile.level + ', goal: ' + profile.goal + '\nLanguage: ' + (profile.language || 'English') + '\nConcept: ' + concept + '\nPart they are stuck on:\n' + part + (stuck ? '\nWhat they answered or said: ' + stuck : '');
+  return structured({ apiKey, model, system, user, schema: EXPLAIN_SCHEMA, effort: 'low' });
+}
+
+function lessonRequest({ profile, unit, level, format, recentTitles, mistakes, memo, review }) {
+  return profileText(profile) + `
 
 Unit: ${unit.title}
 Subtopics: ${(unit.subtopics || []).join('; ')}
@@ -204,15 +254,30 @@ Do not repeat these recent concepts: ${(recentTitles || []).join(' | ') || 'none
 Recent mistakes to address: ${(mistakes || []).map((m) => m.concept + ' — ' + m.mistake).join(' | ') || 'none'}
 What we have learned about this learner's preferences from their feedback: ${memo || 'nothing yet'}
 ${review ? 'This is a REVIEW lesson. Re-teach this concept the learner got wrong, from a fresh angle, with a new question: ' + review : 'Pick the next most useful concept in this unit for this learner.'}`;
-  if (model === LOCAL_MODEL) {
-    const l = await structured({ model, system: LOCAL_TUTOR_SYSTEM, user: user + '\n' + LOCAL_FORMAT[format], schema: localLessonSchema(format) });
-    return sanitizeLesson(fillLocalLesson(l, format, level));
-  }
-  const lesson = await structured({ apiKey, model, system: TUTOR_SYSTEM, user, schema: LESSON_SCHEMA, effort: 'medium' });
+}
+
+/* Claude writes the whole lesson in one go. */
+export async function writeLesson(args) {
+  const lesson = await structured({ apiKey: args.apiKey, model: args.model, system: TUTOR_SYSTEM, user: lessonRequest(args), schema: LESSON_SCHEMA, effort: 'medium' });
   return sanitizeLesson(lesson);
 }
 
+const text = (x) => (typeof x === 'string' ? x : '');
+const list = (x, n) => (Array.isArray(x) ? x : []).filter(Boolean).slice(0, n);
+function sanitizeOpening(l) {
+  l.hook = { situation: text(l.hook && l.hook.situation), question: text(l.hook && l.hook.question) };
+  l.analogy = { picture: text(l.analogy && l.analogy.picture), links: list(l.analogy && l.analogy.links, 4) };
+  l.visual = { kind: 'none', title: '', caption: '', labels: [], values: [], values2: [], series_name: '', series_name2: '', steps: [], columns: [], rows: [], ...l.visual };
+  l.notice = text(l.notice);
+  if (!l.explore || !l.explore.formula) l.explore = null; // the lesson screen also checks that the formula really works
+  return l;
+}
 function sanitizeLesson(l) {
+  sanitizeOpening(l);
+  l.terms = list(l.terms, 6); l.build = list(l.build, 7);
+  l.example = { setup: text(l.example && l.example.setup), steps: list(l.example && l.example.steps, 7), answer: text(l.example && l.example.answer) };
+  const c = l.check;
+  if (!c || !Array.isArray(c.options) || c.options.length < 2 || !(c.correct_option >= 0 && c.correct_option < c.options.length)) l.check = null;
   const q = l.question;
   if (q.format === 'mcq') {
     q.options = (q.options || []).slice(0, 6);

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "SkillGate – AI Learning Gate",
-  "version": "2.6.0",
+  "version": "3.0.0",
   "description": "Blocks the distracting sites you choose until your AI tutor teaches you a concept and you answer a timed exam or interview question.",
   "permissions": [
     "storage",
