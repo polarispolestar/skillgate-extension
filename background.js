@@ -4,6 +4,7 @@ import * as AI from './ai.bundle.js';
 import './local-ai.js';
 import './teach.js'; // for its sum checker
 import './core-lessons.js';
+import './quant-lessons.js';
 
 const STATE_KEY = 'quantgate_state_v1';   // learner progress (shared with pages and content scripts)
 const SECRET_KEY = 'sg_secrets';          // { apiKey, model }

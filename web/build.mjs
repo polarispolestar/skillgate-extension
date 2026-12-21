@@ -10,7 +10,7 @@ fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(path.join(out, 'icons'), { recursive: true });
 
 // Shared with the extension. Extension-only files (manifest, content script, popup, offscreen page) are left out.
-const shared = ['background.js', 'game.js', 'ai.bundle.js', 'local-ai.js', 'teach.js', 'core-lessons.js', 'learn.js', 'quiz.js', 'questions.js', 'catalog.js', 'pages.css',
+const shared = ['background.js', 'game.js', 'ai.bundle.js', 'local-ai.js', 'teach.js', 'core-lessons.js', 'quant-lessons.js', 'learn.js', 'quiz.js', 'questions.js', 'catalog.js', 'pages.css',
   'dashboard.html', 'dashboard.js', 'practice.html', 'practice.js', 'quickstart.html', 'quickstart.js', 'onboarding.html', 'onboarding.js'];
 for (const f of shared) fs.copyFileSync(path.join(root, f), path.join(out, f));
 for (const f of fs.readdirSync(path.join(root, 'icons'))) fs.copyFileSync(path.join(root, 'icons', f), path.join(out, 'icons', f));

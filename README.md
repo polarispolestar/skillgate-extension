@@ -12,7 +12,7 @@ SkillGate is also available as a website for computers where extensions cannot b
 |---|---|
 | **Type** | Chrome extension (Manifest V3) and static website |
 | **Tutor** | Chrome's built-in AI (free, on-device) or Anthropic Claude (API key required) |
-| **Offline content** | 10 core finance lessons, 123 written finance and quant questions, plus generated drills |
+| **Offline content** | 20 written finance and quant lessons, 123 written finance and quant questions, plus generated drills |
 | **Data storage** | Local to the user's browser |
 | **License** | MIT |
 
@@ -22,7 +22,7 @@ SkillGate is also available as a website for computers where extensions cannot b
 
 - **Personalised course.** The tutor builds a course of 10 to 16 units for the user's goal and level.
 - **One concept per lesson.** Each lesson is told as seven short scenes, described below.
-- **Core finance lessons.** Learners with a finance goal start with ten lessons written in full, covering equity, compound growth, losses, present value, inflation, diversification, P/E, bonds, fees, and beta and alpha. They open instantly and do not depend on the AI.
+- **Core finance lessons.** Learners with a finance goal start with ten lessons written in full, covering equity, compound growth, losses, present value, inflation, diversification, P/E, bonds, fees, and beta and alpha. Quant and trading goals add ten more: expected value, repeated risks, Bayes, small edges, the bid-ask spread, adverse selection, call options, volatility, the Sharpe ratio and bet sizing. Written lessons open instantly and do not depend on the AI.
 - **Help on demand.** On any scene, *I don't get this part* explains it again in simpler words with a small example. Incorrect answers offer *Explain it another way*.
 - **Timed questions.** Questions are multiple choice, numeric or written. Each question has a time limit and two hints.
 - **Feedback after every answer.** The user sees the full solution, the most common mistake and the key points to remember.
@@ -147,7 +147,7 @@ This builds the site and pushes it to the `gh-pages` branch. GitHub Pages must b
 | `ai-src/ai.js` | Prompts and Claude API calls, bundled into `ai.bundle.js` (see `ai-src/BUILD.md`) |
 | `local-ai.js`, `offscreen.*` | Free tutor using Chrome's built-in AI |
 | `teach.js` | Seven-scene lesson player, interactive graphs and formula reader |
-| `core-lessons.js` | Ten written finance lessons |
+| `core-lessons.js`, `quant-lessons.js` | Written finance and quant lessons |
 | `learn.js` | Charts, timed question, solution and rating screens |
 | `game.js` | Combos, boss questions, daily quests, badges and rewards |
 | `quiz.js`, `questions.js` | Offline question bank and shared helpers |

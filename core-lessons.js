@@ -226,7 +226,7 @@
   function words(t) { return String(t || '').toLowerCase().replace(/['’]/g, '').replace(/[^\p{L}\p{N} ]+/gu, ' ').split(' ').filter(function (w) { return w && !SMALL.test(w); }).map(function (w) { return w.length > 3 ? w.replace(/(ing|es|s)$/, '') : w; }); }
   /* Has this topic been taught already, by a core lesson or one of the last 12 AI lessons? */
   function covered(state, title) {
-    if (applies(state) && COVERS.some(function (r) { return r.test(title); })) return true;
+    if (sets(state).some(function (s) { return s.covers.some(function (r) { return r.test(title); }); })) return true;
     var a = words(title);
     return a.length > 0 && (state.attempts || []).filter(function (x) { return x.ai; }).slice(-12).some(function (x) {
       var b = words(x.concept); if (!b.length) return false;
@@ -234,18 +234,22 @@
       return same === a.length && same === b.length || Math.min(a.length, b.length) > 1 && same === Math.min(a.length, b.length);
     });
   }
-  function titles(state) { return applies(state) ? LESSONS.map(function (l) { return l.concept_title; }) : []; }
+  // Written sets, in the order they are taught. quant-lessons.js adds one for quant and trading goals.
+  var SETS = [{ goal: FINANCE, lessons: LESSONS, covers: COVERS }];
+  function sets(state) { return applies(state) ? SETS.filter(function (s) { return s.goal.test(state.profile.goal); }) : []; }
+  function pool(state) { return sets(state).reduce(function (a, s) { return a.concat(s.lessons); }, []); }
+  function titles(state) { return pool(state).map(function (l) { return l.concept_title; }); }
   function next(state) {
     if (!applies(state)) return null;
     var done = {}, last = {};
     (state.attempts || []).forEach(function (a) { if (String(a.id).indexOf('core-') === 0) { last[a.id] = a.at; if (a.correct) done[a.id] = true; } });
-    var L = LESSONS.filter(function (l) { return !last['core-' + l.key]; })[0] ||
-      LESSONS.filter(function (l) { var id = 'core-' + l.key; return !done[id] && Date.now() - last[id] > 10 * 60000; })[0];
+    var all = pool(state), L = all.filter(function (l) { return !last['core-' + l.key]; })[0] ||
+      all.filter(function (l) { var id = 'core-' + l.key; return !done[id] && Date.now() - last[id] > 10 * 60000; })[0];
     if (!L) return null;
     var copy = JSON.parse(JSON.stringify(L));
     copy.visual = Object.assign({}, BLANK, copy.visual); copy.core = true; copy.difficulty = L.level;
     return { id: 'core-' + L.key, level: L.level, lesson: copy };
   }
 
-  global.SGCore = { LESSONS: LESSONS, next: next, titles: titles, applies: applies, covered: covered };
+  global.SGCore = { LESSONS: LESSONS, SETS: SETS, add: function (s) { SETS.push(s); }, range: range, mcq: mcq, numeric: numeric, next: next, titles: titles, applies: applies, covered: covered };
 })(typeof window !== 'undefined' ? window : globalThis);
