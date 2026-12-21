@@ -12,7 +12,7 @@ SkillGate is also available as a website for computers where extensions cannot b
 |---|---|
 | **Type** | Chrome extension (Manifest V3) and static website |
 | **Tutor** | Chrome's built-in AI (free, on-device) or Anthropic Claude (API key required) |
-| **Offline content** | 123 written finance and quant questions, plus generated drills |
+| **Offline content** | 10 core finance lessons, 123 written finance and quant questions, plus generated drills |
 | **Data storage** | Local to the user's browser |
 | **License** | MIT |
 
@@ -22,13 +22,14 @@ SkillGate is also available as a website for computers where extensions cannot b
 
 - **Personalised course.** The tutor builds a course of 10 to 16 units for the user's goal and level.
 - **One concept per lesson.** Each lesson is told as seven short scenes, described below.
+- **Core finance lessons.** Learners with a finance goal start with ten lessons written in full, covering equity, compound growth, losses, present value, inflation, diversification, P/E, bonds, fees, and beta and alpha. They open instantly and do not depend on the AI.
 - **Help on demand.** On any scene, *I don't get this part* explains it again in simpler words with a small example. Incorrect answers offer *Explain it another way*.
 - **Timed questions.** Questions are multiple choice, numeric or written. Each question has a time limit and two hints.
 - **Feedback after every answer.** The user sees the full solution, the most common mistake and the key points to remember.
 - **Adaptive difficulty.** There are five levels. The level rises with each unlock and with sustained accuracy.
 - **Spaced review.** Incorrect answers are saved and returned later from a different angle until they are answered correctly.
 - **Learner feedback.** Users rate lessons. After five ratings, the tutor adjusts its teaching style to the user's preferences.
-- **Answer verification.** The free tutor solves each multiple-choice and numeric question a second time. Lessons prepared in advance are rewritten if the two answers differ. A lesson written on demand is checked while the user reads it, and a warning is shown if the answer cannot be confirmed.
+- **Answer verification.** The free tutor solves each multiple-choice and numeric question a second time. Lessons prepared in advance are rewritten if the two answers differ, or if a calculation in the lesson is wrong. A lesson written on demand is checked while the user reads it, and a warning is shown if the answer cannot be confirmed.
 
 ### Teaching method
 
@@ -38,8 +39,8 @@ Each lesson builds an idea from the ground up, so that the learner sees why it i
 |---|---|---|
 | The puzzle | Inquiry | Raises a concrete question and invites a guess |
 | Picture this | Analogy | Connects the idea to something familiar |
-| See it | Visualisation | Shows a chart and, where a formula fits, a graph with sliders |
-| Build it | Scaffolding | Derives the idea one small step at a time, with colour-matched symbols |
+| See it | Visualisation | Shows a chart that makes the idea visible |
+| Build it | Scaffolding | Derives the idea one small step at a time, with colour-matched symbols, then a graph with sliders where a formula fits |
 | Watch me | Worked example | Applies the idea to real numbers, one step at a time |
 | Your turn | Socratic check | Tests understanding without a score and corrects the common misconception |
 | Say it back | Recall | Asks the learner to explain the idea, then answers the opening puzzle |
@@ -117,7 +118,7 @@ To run it locally:
 
 ```
 node web/build.mjs
-python -m http.server 8000 --directory _site
+python -m http.server 8000 --directory web/dist
 ```
 
 Then open `http://localhost:8000`.
@@ -146,6 +147,7 @@ This builds the site and pushes it to the `gh-pages` branch. GitHub Pages must b
 | `ai-src/ai.js` | Prompts and Claude API calls, bundled into `ai.bundle.js` (see `ai-src/BUILD.md`) |
 | `local-ai.js`, `offscreen.*` | Free tutor using Chrome's built-in AI |
 | `teach.js` | Seven-scene lesson player, interactive graphs and formula reader |
+| `core-lessons.js` | Ten written finance lessons |
 | `learn.js` | Charts, timed question, solution and rating screens |
 | `game.js` | Combos, boss questions, daily quests, badges and rewards |
 | `quiz.js`, `questions.js` | Offline question bank and shared helpers |

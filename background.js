@@ -2,12 +2,14 @@
 import * as AI from './ai.bundle.js';
 
 import './local-ai.js';
+import './teach.js'; // for its sum checker
+import './core-lessons.js';
 
 const STATE_KEY = 'quantgate_state_v1';   // learner progress (shared with pages and content scripts)
 const SECRET_KEY = 'sg_secrets';          // { apiKey, model }
 const QUEUE_KEY = 'sg_queue';             // prefetched lessons
 const MEMO_KEY = 'sg_memo';               // { memo, bias, seen }
-const LESSON_V = 2;                       // lesson format: 2 = seven scenes
+const LESSON_V = 3;                       // lesson format: 2 = seven scenes
 const queueSize = (secrets) => (secrets && secrets.model === 'local' ? 4 : 2); // the free model is slower, so keep more ready
 
 async function getKey(k, fallback) { const r = await chrome.storage.local.get(k); return r[k] == null ? fallback : r[k]; }
@@ -39,7 +41,7 @@ async function generateLesson(level) {
   if (!state.curriculum || !state.curriculum.units || !state.curriculum.units.length) throw new Error('No course yet. Open Setup and build your course.');
   const unit = pickUnit(state);
   const queued = (await getKey(QUEUE_KEY, [])).map((x) => x.lesson.concept_title);
-  const recentTitles = (state.attempts || []).filter((a) => a.ai).slice(-12).map((a) => a.concept).concat(queued).filter(Boolean);
+  const recentTitles = (state.attempts || []).filter((a) => a.ai).slice(-12).map((a) => a.concept).concat(queued, globalThis.SGCore.titles(state)).filter(Boolean);
   const mistakes = (state.aiMistakes || []).slice(0, 5);
   const due = (state.aiMistakes || []).filter((m) => !m.reviewed && Date.now() - m.at > 10 * 60000);
   const review = due.length && Math.random() < 0.3 ? due[0] : null;
@@ -54,6 +56,7 @@ async function generateLesson(level) {
   else {
     await setKey('sg_status', { at: Date.now(), step: 'writing a lesson' });
     lesson = await AI.openLesson(args);
+    if (lesson.badVisual && !waiting) { const again = await AI.openLesson(args); if (!again.badVisual) lesson = again; }
     // Someone is waiting: let them start on the first scenes now. The page asks for the rest (finishShown).
     if (!waiting) lesson = await closeAndCheck(secrets, state.profile, unit.title, level, args.format, lesson);
   }
@@ -71,6 +74,8 @@ async function closeAndCheck(secrets, profile, unitTitle, level, format, opening
   let lesson;
   for (let attempt = 0; attempt < 3; attempt++) {
     lesson = await AI.closeLesson({ model: secrets.model, profile, unitTitle, level, format, opening });
+    lesson.fixes = globalThis.SGTeach.wrongSums(lesson);
+    if (lesson.fixes.length && attempt < 2 && !waiting) continue; // wrong arithmetic: write it again
     if (lesson.question.format === 'short') return lesson;
     if (waiting) { lesson.pendingCheck = true; return lesson; } // show it now, check it while they read
     await setKey('sg_status', { at: Date.now(), step: 'checking a question' });
@@ -104,16 +109,17 @@ async function refill(level) {
 async function refillNow(level) {
   try {
     const state = await getState();
-    let q = (await getKey(QUEUE_KEY, [])).filter((x) => x.v === LESSON_V && x.curriculumId === (state.curriculum && state.curriculum.id) && Date.now() - x.createdAt < 3 * 86400000);
+    const usable = (x) => x.v === LESSON_V && x.curriculumId === (state.curriculum && state.curriculum.id) && Date.now() - x.createdAt < 3 * 86400000;
+    let q = (await getKey(QUEUE_KEY, [])).filter(usable);
     const size = queueSize(await getKey(SECRET_KEY, {}));
     while (q.length < size) {
       current = generateLesson(Math.min(5, level + (q.length >> 1))).then(async (item) => {
-        q = (await getKey(QUEUE_KEY, [])).concat([item]).slice(-size - 1);
+        q = (await getKey(QUEUE_KEY, [])).filter(usable).concat([item]).slice(-size - 1);
         await setKey(QUEUE_KEY, q);
       });
       try { await current; } finally { current = null; }
       if (q.some((x) => x.lesson.pendingCheck || x.lesson.partial)) break; // let the learner's own check go first
-      q = await getKey(QUEUE_KEY, []); // one may have been taken meanwhile
+      q = (await getKey(QUEUE_KEY, [])).filter(usable); // one may have been taken meanwhile
     }
     await setKey('sg_status', { at: Date.now(), step: 'refill ok', size: q.length });
   } catch (e) { // prefetch is best effort; keep the reason so Progress can show it
@@ -136,6 +142,12 @@ async function takeReady(level) {
   return item;
 }
 async function takeLesson(level) {
+  // Finance learners get the hand-written core lessons first: instant and checked. The AI prepares its own meanwhile.
+  const state = await getState(), core = globalThis.SGCore.next(state), unit = core && pickUnit(state);
+  if (unit) {
+    refill(level);
+    return { v: LESSON_V, ...core, format: core.lesson.question.format, curriculumId: state.curriculum.id, unitId: unit.id, unitTitle: unit.title, review: null, createdAt: Date.now() };
+  }
   let item = await takeReady(level);
   if (!item) {
     waiting++;
@@ -153,6 +165,7 @@ async function takeLesson(level) {
 async function finishShown(m) {
   const [state, secrets] = await Promise.all([getState(), getKey(SECRET_KEY, {})]);
   const lesson = await keepAlive(() => AI.closeLesson({ model: secrets.model, profile: state.profile, unitTitle: m.unitTitle, level: m.level, format: m.format, opening: m.opening }));
+  lesson.fixes = globalThis.SGTeach.wrongSums(lesson);
   if (lesson.question.format === 'short') refill(Math.min(5, m.level + 1)); else lesson.pendingCheck = true;
   return lesson;
 }

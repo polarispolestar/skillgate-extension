@@ -19,11 +19,22 @@ function makeClient(apiKey) {
   return new Anthropic({ apiKey, dangerouslyAllowBrowser: true, timeout: 120000, maxRetries: 2 });
 }
 
+/* A small model can get stuck repeating itself, so cap every list and string it may write.
+   Only for the on-device model: the Claude API does not accept these limits. */
+const MAX_ITEMS = { units: 16, next_7_days: 7, subtopics: 6, labels: 12, values: 12, values2: 12, rows: 6, columns: 4, steps: 6, build: 5, terms: 4, links: 3, key_points: 3, hints: 2, options: 4, sliders: 3 };
+const MAX_CHARS = { math: 90, symbol: 14, label: 40, formula: 80, title: 90, concept_title: 60, series_name: 20, series_name2: 20, kind: 0, format: 0, solution: 600, working: 700, answer_text: 500, memo: 600 };
+function bounded(s, key) {
+  if (s.type === 'object') return { ...s, properties: Object.fromEntries(Object.entries(s.properties).map(([k, v]) => [k, bounded(v, k)])) };
+  if (s.type === 'array') return { ...s, items: bounded(s.items, s.items.type === 'string' ? 'item' : key), maxItems: s.maxItems || MAX_ITEMS[key] || 6 };
+  if (s.type === 'string' && !s.enum) return { ...s, maxLength: MAX_CHARS[key] || (key === 'item' ? 160 : 360) };
+  return s;
+}
+
 /* One structured call: returns parsed JSON that matches `schema`. */
 async function structured({ apiKey, model, system, user, schema, effort }) {
   if (model === LOCAL_MODEL) {
     if (!localEngine) throw new Error('Free on-device AI is not set up.');
-    return localEngine({ system, user, schema });
+    return localEngine({ system, user, schema: bounded(schema) });
   }
   const client = makeClient(apiKey);
   const params = {
@@ -79,12 +90,13 @@ const OPENING = {
   concept_title: S,
   hook: obj({ situation: S, question: S }),                   // 1 inquiry
   analogy: obj({ picture: S, links: SA }),                    // 2 analogy
-  visual: obj(VISUAL), notice: S, explore: EXPLORE            // 3 visualisation
+  visual: obj(VISUAL), notice: S                              // 3 visualisation
 };
 /* ...and the last four finish it. */
 const CLOSING = {
   terms: { type: 'array', items: obj({ symbol: S, meaning: S }) },
-  build: { type: 'array', items: obj({ say: S, math: S }) },  // 4 scaffolding
+  build: { type: 'array', items: obj({ say: S, math: S }) },  // 4 scaffolding, ending in a graph to play with
+  explore: EXPLORE,
   example: obj({ setup: S, steps: SA, answer: S }),           // 5 worked example
   check: obj({ question: S, options: SA, why: S, correct_option: { type: 'integer' } }), // 6 Socratic check
   trap: obj({ belief: S, truth: S }),
@@ -122,8 +134,8 @@ const TUTOR_SYSTEM = `You are an expert tutor inside a browser extension. It blo
 Each lesson teaches ONE concept so well that a motivated beginner could have discovered it themselves. Show why it must be true before naming or stating it. Never use a term or symbol before explaining it in everyday words. Every sentence follows from the one before. Talk to the learner as "you": warm, curious, precise, no filler and no hype. Tell the lesson in 7 scenes that form one continuous story, reusing the same situation and numbers:
 1. hook (inquiry): situation = a concrete, surprising scenario, 2 or 3 sentences. question = the puzzle it raises, which the learner can guess at but not yet answer. Do not reveal the answer or name the concept.
 2. analogy: picture = an everyday scene that works the same way, 2 to 4 sentences. links = 2 or 3 lines mapping it to the real idea, like "The bucket = your savings". Say where the analogy breaks if that could mislead.
-3. visual + notice: the one visual that makes the idea click. notice = 1 or 2 sentences telling the eye where to look and what that means. explore = an interactive graph when the idea is a formula with one input (see the rules below).
-4. build: 3 to 6 tiny steps that derive the idea from things the learner already knows. say = one thought in plain words, including WHY this step is allowed. math = the matching line of maths, or "" if none. terms = every symbol used in math with its plain meaning.
+3. visual + notice: the one visual that makes the idea click. notice = 1 or 2 sentences telling the eye where to look and what that means.
+4. build: 3 to 6 tiny steps that derive the idea from things the learner already knows. say = one thought in plain words, including WHY this step is allowed. math = the matching line of maths, or "" if none. terms = every symbol used in math with its plain meaning. explore = an interactive graph of the formula you just built, when there is one (see the rules below).
 5. example: setup = the numbers. steps = one small move per line with the reason. answer = the result and what it means in real life.
 6. check: a quick question that tests understanding, not memory, with 3 options and why explaining the right choice. trap = the belief most learners wrongly hold, then the truth and how to tell them apart.
 7. one_line: the whole idea in one plain sentence a 12-year-old could repeat. payoff: answer the opening puzzle using the idea. key_points: 3 crisp takeaways.
@@ -188,19 +200,24 @@ Be brief. Accuracy matters most: only state facts you are sure of, and re-check 
 For "become like" goals, teach the person's public principles. Never claim to be them and never invent quotes. Content is educational, not personal advice.
 Difficulty 1 = fundamentals, 3 = typical real exam or interview question, 5 = hardest real questions.`;
 const LOCAL_OPENING = `Write the OPENING of the lesson.
-- hook: situation = a concrete, surprising scenario (under 40 words). question = the puzzle it raises. Do not give the answer.
-- analogy: picture = an everyday scene that works the same way (under 45 words). links = 2 or 3 lines like "The bucket = your savings".
+- hook: situation = a concrete scenario with real numbers and a surprising result (under 40 words). question = why that surprise happens. The situation may give starting numbers, but do not state any result you had to calculate. The surprise must be true. Never ask for a definition. Do not give the answer.
+  Good: "Two friends each invest $1,000 at 7%. Ana waits 40 years, Ben waits 30." / "Ana waited only a third longer. Why does she have twice as much?"
+  Bad: "What is compound interest?"
+- analogy: picture = ONE everyday scene that works the same way (under 45 words). links = 2 or 3 lines, each naming a thing from that same scene, like "The snowball = your money".
 - visual: the one picture that makes it click. Include only the fields its kind needs:
-  bar, line, pie: labels + values (same length, 2 to 8), series_name = unit. line also suits payoff diagrams.
+  bar, line, pie: labels + values (same length, 2 to 8), series_name = unit. One label per value, for example labels ["Year 1","Year 2"], values [110,121].
   compare: labels, values, values2, series_name, series_name2 (before vs after).
   balance: columns ["Side","Item","Amount"], rows with Side "Assets", "Liabilities" or "Equity"; assets = liabilities + equity.
   flow: steps = 3 to 6 short boxes. timeline: steps like "When — what happened". formula: steps = equation lines.
   table: columns + rows (max 5 rows). none: if no visual helps.
+  Amounts and values must be plain numbers that agree with the hook.
 - notice: what to look at in the visual and what it means (under 30 words).
-- explore: include ONLY if the idea is a formula with one input. formula uses x.symbol and the slider symbols, for example "P*(1+r/100)^t" with x symbol "t" and sliders "P" and "r". Write every multiplication as *. try_this = one experiment to do.`;
+Pick examples that fit this lesson's concept. Do not reuse the snowball or Ana and Ben.`;
 const LOCAL_CLOSING = `Here is the opening of the lesson. Write the REST, continuing the same story and numbers.
+Use small round numbers so every sum is easy to get exactly right. Write sums as "100 * 1.1 = 110".
 - terms: each symbol you use in build, with its plain meaning (max 4).
 - build: 3 to 5 tiny steps that work the idea out from things the learner already knows. say = one thought with the reason (under 28 words). math = the matching line of maths, or "".
+- explore: include ONLY if build ends in a formula. formula = the right-hand side only, using x.symbol and the slider symbols, for example "P*(1+r/100)^t" with x symbol "t" and sliders "P" and "r". x is an INPUT that appears in the formula, never the result. Write every multiplication as *. y_label = what the formula gives. try_this = one experiment to do.
 - example: setup (under 30 words), steps = 2 to 4 short moves, each with its reason, answer = result and what it means.
 - check: a quick question testing understanding, 3 options, why = the reasoning (under 30 words), then correct_option as a 0-based index.
 - trap: belief = what most people wrongly think. truth = what is really true.
@@ -215,14 +232,17 @@ function localClosingSchema(format) {
   const extra = format === 'mcq' ? { options: { type: 'array', items: S, minItems: 4, maxItems: 4 }, solution: S, correct_option: { type: 'integer' } }
     : format === 'numeric' ? { solution: S, numeric_answer: N, numeric_tolerance: N, answer_text: S }
       : { answer_text: S, solution: S };
-  return obj({ ...CLOSING, question: obj({ prompt: S, ...extra, hints: SA, common_mistake: S }) });
+  const o = obj({ ...CLOSING, question: obj({ prompt: S, ...extra, hints: SA, common_mistake: S }) });
+  return { ...o, required: o.required.filter((k) => k !== 'explore') };
 }
 const LOCAL_OPENING_SCHEMA = { ...obj({ ...OPENING, visual: { ...obj(VISUAL), required: ['kind', 'title'] } }), required: ['concept_title', 'hook', 'analogy', 'visual', 'notice'] };
 
 /* Free tutor, part 1: scenes 1 to 3. Short, so a learner who is waiting can start reading quickly. */
 export async function openLesson(args) {
   const l = await structured({ model: args.model, system: LOCAL_TUTOR_SYSTEM, user: lessonRequest(args) + '\n\n' + LOCAL_OPENING, schema: LOCAL_OPENING_SCHEMA });
-  return { ...sanitizeOpening(l), difficulty: args.level, partial: true };
+  const visualOk = visualHolds(l.visual || {});
+  const open = sanitizeOpening(l);
+  return { ...open, difficulty: args.level, partial: true, ...(visualOk ? {} : { badVisual: true }) };
 }
 /* Free tutor, part 2: scenes 4 to 7 and the timed question. */
 export async function closeLesson({ model, profile, unitTitle, level, format, opening }) {
@@ -230,7 +250,7 @@ export async function closeLesson({ model, profile, unitTitle, level, format, op
   const l = await structured({ model, system: LOCAL_TUTOR_SYSTEM, schema: localClosingSchema(format),
     user: profileText(profile) + '\nUnit: ' + unitTitle + '\nTarget difficulty: ' + level + ' of 5\n\n' + LOCAL_CLOSING + '\n- ' + LOCAL_FORMAT[format] + '\n\nOpening:\n' + JSON.stringify(o) });
   const q = l.question, options = q.options || [];
-  const { partial, ...open } = opening;
+  const { partial, badVisual, ...open } = opening;
   return sanitizeLesson({ ...open, ...l,
     question: { options, correct_option: 0, numeric_answer: 0, numeric_tolerance: 0, ...q, format, answer_text: q.answer_text || options[q.correct_option] || '' } });
 }
@@ -264,16 +284,44 @@ export async function writeLesson(args) {
 
 const text = (x) => (typeof x === 'string' ? x : '');
 const list = (x, n) => (Array.isArray(x) ? x : []).filter(Boolean).slice(0, n);
-function sanitizeOpening(l) {
+// Small models sometimes add markdown emphasis. Strip it without touching maths like P*(1+r).
+function plain(x) {
+  if (typeof x === 'string') return x.replace(/(^|[\s("“])(\*{1,2}|_{1,2})(?=\S)([^*_\n]*?[^\s*_])\2(?=$|[\s.,;:!?)"”])/g, '$1$3').replace(/`/g, '');
+  if (Array.isArray(x)) return x.map(plain);
+  if (x && typeof x === 'object') return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, plain(v)]));
+  return x;
+}
+// Would this visual teach something true? Catches missing data and balance sheets that don't balance.
+export function visualHolds(v) {
+  const n = (a) => (a || []).length, nums = (a) => (a || []).every((x) => Number.isFinite(x));
+  if (v.kind === 'bar' || v.kind === 'line' || v.kind === 'pie') return n(v.values) >= 2 && n(v.labels) === n(v.values) && nums(v.values) && (v.kind !== 'pie' || v.values.every((x) => x > 0));
+  if (v.kind === 'compare') return n(v.labels) >= 1 && n(v.values) === n(v.labels) && n(v.values2) === n(v.labels);
+  if (v.kind === 'flow' || v.kind === 'timeline') return n(v.steps) >= 2;
+  if (v.kind === 'formula') return n(v.steps) >= 1;
+  if (v.kind === 'table') return n(v.columns) >= 2 && n(v.rows) >= 1 && v.rows.every((r) => r.length === v.columns.length);
+  if (v.kind === 'balance') {
+    let assets = 0, claims = 0;
+    for (const r of v.rows || []) {
+      const a = String(r[2] == null ? '' : r[2]).replace(/[$£€₹¥,\s]/g, '');
+      if (!/^-?\d+(\.\d+)?$/.test(a)) return false;
+      if (/^asset/i.test(r[0])) assets += +a; else claims += +a;
+    }
+    return assets > 0 && Math.abs(assets - claims) <= assets * 0.005;
+  }
+  return true;
+}
+function sanitizeOpening(raw) {
+  const l = Object.assign(raw, plain(raw));
   l.hook = { situation: text(l.hook && l.hook.situation), question: text(l.hook && l.hook.question) };
   l.analogy = { picture: text(l.analogy && l.analogy.picture), links: list(l.analogy && l.analogy.links, 4) };
   l.visual = { kind: 'none', title: '', caption: '', labels: [], values: [], values2: [], series_name: '', series_name2: '', steps: [], columns: [], rows: [], ...l.visual };
   l.notice = text(l.notice);
-  if (!l.explore || !l.explore.formula) l.explore = null; // the lesson screen also checks that the formula really works
+  if (!visualHolds(l.visual)) { l.visual.kind = 'none'; l.notice = ''; } // no picture beats a wrong one
   return l;
 }
 function sanitizeLesson(l) {
   sanitizeOpening(l);
+  if (!l.explore || !l.explore.formula) l.explore = null; // the lesson screen also checks that the formula really works
   l.terms = list(l.terms, 6); l.build = list(l.build, 7);
   l.example = { setup: text(l.example && l.example.setup), steps: list(l.example && l.example.steps, 7), answer: text(l.example && l.example.answer) };
   const c = l.check;

@@ -256,7 +256,7 @@ details.again summary{cursor:pointer;color:#8fb8e8;font-size:13.5px;margin-top:1
     function meta(extra) {
       return '<div class="meta"><span class="chip lv">Level ' + level + ' · ' + QG.LEVEL_NAME[level] + '</span><span class="chip">' + esc(item.unitTitle) + '</span>' +
         (item.review ? '<span class="chip rv">Review: you missed this before</span>' : '') +
-        (item.lesson.verified ? '<span class="chk" title="The tutor solved this question a second time and got the same answer">✓ double-checked</span>' : '') + (extra || '') + '</div>';
+        (item.lesson.core ? '<span class="chk" title="Written in full and checked, not made up on the spot">✓ core lesson</span>' : item.lesson.verified ? '<span class="chk" title="The tutor solved this question a second time and got the same answer">✓ double-checked</span>' : '') + (extra || '') + '</div>';
     }
 
     // The lesson itself: seven scenes told by teach.js.
@@ -359,6 +359,7 @@ details.again summary{cursor:pointer;color:#8fb8e8;font-size:13.5px;margin-top:1
         '<dl class="ans"><dt>Your answer</dt><dd>' + (timedOut ? '(no answer)' : esc(answerText)) + '</dd><dt>Correct answer</dt><dd>' + esc(q.answer_text) + '</dd></dl>' +
         (aiFeedback ? '<h4>Tutor feedback</h4><div class="lesson">' + esc(aiFeedback) + '</div>' : '') +
         '<h4>Solution</h4><div class="sol" style="white-space:pre-wrap">' + esc(q.solution) + '</div>' +
+        (L.fixes && L.fixes.length ? '<div class="sc" style="margin-top:10px">' + global.SGTeach.fixesHTML(L) + '</div>' : '') +
         (item.lesson.unverified || item.lesson.pendingCheck ? '<div class="mist" style="margin-top:10px">Heads up: the free tutor could not confirm this answer when it double-checked. If it looks wrong, rate it "Possible error in lesson" below.</div>' : '') +
         (correct ? '' : '<div class="actions" style="margin:10px 0 0"><button data-x="why">Explain it another way</button></div><div class="whybox"></div>') +
         (q.common_mistake ? '<h4>Common mistake</h4><div class="mist">' + esc(q.common_mistake) + '</div>' : '') +

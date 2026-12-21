@@ -45,7 +45,7 @@
       try { return await ask(LM, key, opts, req); }
       catch (e) {
         drop(key);
-        if (!reused) throw e;
+        if (!reused || (e && e.slow)) throw e;
         return await ask(LM, key, opts, req); // the warm session had gone stale: start a new one
       }
     } finally {
@@ -56,7 +56,7 @@
 
   /* Loading the model and reading the instructions is slow, so keep one warm session per set of
      instructions and clone it for each call. Released after a few idle minutes to free GPU memory. */
-  var warm = new Map(), busy = 0, idleTimer = null, IDLE_MS = 3 * 60000;
+  var warm = new Map(), busy = 0, idleTimer = null, IDLE_MS = 3 * 60000, LIMIT_MS = 75000;
   function drop(key) {
     var p = warm.get(key); warm.delete(key);
     if (p) p.then(function (s) { s.destroy(); }).catch(function () {});
@@ -64,8 +64,12 @@
   async function ask(LM, key, opts, req) {
     if (!warm.has(key)) warm.set(key, LM.create(opts));
     var base = await warm.get(key), session = await base.clone();
-    try { return JSON.parse(await session.prompt(req.user, { responseConstraint: req.schema, omitResponseConstraintInput: false })); }
-    finally { session.destroy(); }
+    var stop = new AbortController(), late = false, t = setTimeout(function () { late = true; stop.abort(); }, LIMIT_MS);
+    try { return JSON.parse(await session.prompt(req.user, { responseConstraint: req.schema, omitResponseConstraintInput: false, signal: stop.signal })); }
+    catch (e) {
+      if (!late) throw e;
+      var err = new Error('The on-device AI took too long and was stopped. Please try again.'); err.slow = true; throw err;
+    } finally { clearTimeout(t); session.destroy(); }
   }
 
   g.SGLocal = { status: status, enable: enable, run: run, langOf: langOf };

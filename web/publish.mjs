@@ -10,7 +10,7 @@ const root = process.cwd();
 run('node web/build.mjs', root);
 const remote = execSync('git remote get-url origin', { cwd: root }).toString().trim();
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'skillgate-site-'));
-fs.cpSync(path.join(root, '_site'), tmp, { recursive: true });
+fs.cpSync(path.join(root, 'web', 'dist'), tmp, { recursive: true });
 run('git init -q -b gh-pages', tmp);
 run('git add -A', tmp);
 run('git -c user.name="SkillGate" -c user.email="skillgate@users.noreply.github.com" commit -q -m "Publish website"', tmp);

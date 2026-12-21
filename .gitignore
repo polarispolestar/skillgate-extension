@@ -7,4 +7,4 @@ Thumbs.db
 *.zip
 *.crx
 *.pem
-_site/
+web/dist/

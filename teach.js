@@ -61,12 +61,46 @@
     return f;
   }
 
+  /* Recalculates every plain sum written in a lesson ("100 * 1.1 = 110") and returns the wrong ones.
+     Only judges sums it can read with certainty: numbers and operators, no letters or units. */
+  function wrongSums(lesson) {
+    var out = [], q = lesson.question || {}, e = lesson.example || {}, texts = [lesson.payoff, e.setup, e.answer, q.solution, (lesson.check || {}).why]
+      .concat((lesson.build || []).reduce(function (a, b) { return a.concat([b.say, b.math]); }, []), e.steps || []);
+    texts.forEach(function (t) {
+      var parts = String(t || '').replace(/[×·]|(?<=\d\s*)x(?=\s*[$£€₹¥]?\d)/g, '*').replace(/÷/g, '/').replace(/[−–]/g, '-').replace(/≈/g, '=').split('=');
+      for (var i = 0; i + 1 < parts.length; i++) {
+        var L = /(^|[^\d\s$£€₹¥.,()+\-*\/^%])([\d\s$£€₹¥.,()+\-*\/^%]+)$/.exec(parts[i]), R = /^\s*(-?)\s*[$£€₹¥]?\s*(-?\d[\d,]*(?:\.\d+)?)(\s*%)?(?!\d|[.,]\d|\s*%|\s*[*\/^+(]|\s*-\s*\d|\s*(?:k|m|bn|thousand|million|billion|hundred|lakh|crore)\b)/i.exec(parts[i + 1]);
+        if (!L || !R) continue;
+        var raw = L[2].split(/[.,]\s+/).pop().trim(), x = raw.replace(/[$£€₹¥\s]/g, '').replace(/,(?=\d{3})/g, '').replace(/^[.,]+/, '');
+        if (/[A-Za-z_]/.test(L[1]) && !/^\s/.test(L[2])) continue;             // touches a letter: a variable or a function
+        if (!/^[-(]?\(*\d/.test(x) || !/\d\)*[-+*\/^]\(*-?\d/.test(x) || /\d\s+\d/.test(raw)) continue; // not a sum
+        if (/%/.test(x) && /[+-]/.test(x)) continue;                          // "100 + 10%" is ambiguous
+        var said = parseFloat((R[1] + R[2]).replace(/,/g, '')), real;
+        try { real = compile(x.replace(/(\d+\.?\d*)%/g, '($1/100)'))({}); } catch (err) { continue; }
+        if (!isFinite(real)) continue;
+        var dec = (R[2].split('.')[1] || '').length, tol = Math.max(Math.abs(real) * 0.006, 0.51 * Math.pow(10, -dec));
+        var ok = function (v) { return Math.abs(v - said) <= tol; };
+        if (ok(real) || (R[3] && Math.abs(real * 100 - said) <= Math.max(Math.abs(real) * 0.6, 0.51 * Math.pow(10, -dec)))) continue;
+        if (!out.some(function (o) { return o.sum === raw; })) out.push({ sum: raw, said: (R[1] + R[2]) + (R[3] ? '%' : ''), real: fmt(R[3] ? real * 100 : real) + (R[3] ? '%' : '') });
+      }
+    });
+    return out;
+  }
+  function fixesHTML(L) {
+    return L.fixes && L.fixes.length ? '<div class="look">🧮 <b>Sum check:</b> the tutor made a slip here. ' + L.fixes.map(function (x) { return esc(x.sum) + ' is <b>' + esc(x.real) + '</b>, not ' + esc(x.said) + '.'; }).join(' ') + '</div>' : '';
+  }
+
   // Returns a working graph, or null if the tutor's formula or ranges don't hold up.
   function graphOf(x) {
     try {
       if (!x || !x.formula || !x.x || !x.x.symbol || !(x.x.max > x.x.min)) return null;
-      var f = compile(x.formula.replace(/^\s*[A-Za-z_]\w*\s*=(?!=)/, '')), names = [x.x.symbol];
-      var sl = (x.sliders || []).filter(function (s) { return s && s.symbol && s.max > s.min; }).slice(0, 3);
+      var lhs = /^\s*([A-Za-z_]\w*)\s*=(?!=)/.exec(x.formula), rhs = x.formula.replace(/^\s*[A-Za-z_]\w*\s*=(?!=)/, ''), f = compile(rhs);
+      var used = rhs.match(/[A-Za-z_]\w*/g) || [];
+      var sl = (x.sliders || []).filter(function (s) { return s && s.symbol && s.max > s.min && used.indexOf(s.symbol) > -1; }).slice(0, 4);
+      // The tutor sometimes puts the result on the x axis. Use the first real input there instead.
+      if (used.indexOf(x.x.symbol) < 0) { if (sl.length < 2) return null; x = Object.assign({}, x, { x: sl.shift(), y_label: x.y_label && !lhs ? x.y_label : x.x.label || x.y_label }); }
+      sl = sl.slice(0, 3);
+      var names = [x.x.symbol];
       if (!sl.length) return null;
       var vals = {};
       sl.forEach(function (s) { if (names.indexOf(s.symbol) > -1) throw new Error('Repeated symbol'); names.push(s.symbol); vals[s.symbol] = Math.min(s.max, Math.max(s.min, isFinite(s.value) ? s.value : (s.min + s.max) / 2)); });
@@ -76,7 +110,7 @@
         return pts;
       };
       var base = curve(vals), good = base.filter(function (p) { return isFinite(p[1]); });
-      if (good.length < 40) return null;
+      if (good.length < 40 || good.every(function (p) { return p[1] === good[0][1]; })) return null;
       // every slider must change something, otherwise the graph teaches nothing
       sl = sl.filter(function (s) { var a = Object.assign({}, vals), b = Object.assign({}, vals); a[s.symbol] = s.min; b[s.symbol] = s.max; var A = curve(a), B = curve(b); return A.some(function (p, k) { return p[1] !== B[k][1]; }); });
       return sl.length ? { f: f, curve: curve, base: base, vals: vals, sliders: sl, x: x.x, y: x.y_label || '', tryThis: x.try_this || '', formula: x.formula } : null;
@@ -140,11 +174,13 @@
   /* ---------------- player ---------------- */
   /* o: { el, lesson, send(msg), renderVisual(visual), onQuiz() } */
   function play(o) {
-    var el = o.el, L = o.lesson, at = 0, seen = 0, guess = '', said = '', shown = { build: 1, example: 1 }, picked = null, failed = '', graph = graphOf(L.explore), atX = null, colorOf = {}, helps = {};
-    if (graph) atX = graph.x.min + (graph.x.max - graph.x.min) / 2;
-    colours();
+    var el = o.el, L = o.lesson, at = 0, seen = 0, guess = '', said = '', shown = { build: 1, example: 1 }, picked = null, failed = '', graph = null, atX = null, colorOf = {}, helps = {};
+    prepare();
 
-    function colours() { (L.terms || []).forEach(function (t, i) { if (t && t.symbol) colorOf[t.symbol] = COLORS[i % COLORS.length]; }); }
+    function prepare() {
+      graph = graphOf(L.explore); if (graph) atX = graph.x.min + (graph.x.max - graph.x.min) / 2;
+      (L.terms || []).forEach(function (t, i) { if (t && t.symbol) colorOf[t.symbol] = COLORS[i % COLORS.length]; });
+    }
     function waitingFor(i) { return L.partial && i >= FIRST_CLOSING; }
     function $(q) { return el.querySelector(q); }
 
@@ -157,20 +193,20 @@
         return '<p>' + esc(L.analogy.picture) + '</p>' + (L.analogy.links.length ? '<div class="links">' + L.analogy.links.map(function (x, i) { return '<div style="animation-delay:' + (0.25 + i * 0.3) + 's">' + esc(x) + '</div>'; }).join('') + '</div>' : '');
       },
       see: function () {
-        return o.renderVisual(L.visual) + (L.notice ? '<div class="look">👁 ' + esc(L.notice) + '</div>' : '') + (graph ?
-          '<div class="gx"><div data-graph></div><div class="sl"><span>' + esc(graph.x.label || graph.x.symbol) + '</span><input type="range" data-s="x" aria-label="' + esc(graph.x.label || graph.x.symbol) + '"><b></b></div>' +
-          graph.sliders.map(function (s, i) { return '<div class="sl"><span>' + esc(s.label || s.symbol) + '</span><input type="range" data-s="' + i + '" aria-label="' + esc(s.label || s.symbol) + '"><b></b></div>'; }).join('') +
-          '</div><div class="look">🎛 ' + esc(graph.tryThis || 'Drag the sliders and watch the green curve move away from the dashed one.') + '</div>' : '');
+        return o.renderVisual(L.visual) + (L.notice ? '<div class="look">👁 ' + esc(L.notice) + '</div>' : '');
       },
       build: function () {
         var n = Math.min(shown.build, L.build.length), terms = (L.terms || []).filter(function (t) { return t.symbol; });
         return (terms.length ? '<div class="terms">' + terms.map(function (t) { return '<span>' + mathHTML(t.symbol, colorOf) + ' = ' + esc(t.meaning) + '</span>'; }).join('') + '</div>' : '') +
-          L.build.slice(0, n).map(function (b, i) { return '<div class="st"' + (i < n - 1 ? ' style="animation:none"' : '') + '><i>' + (i + 1) + '</i><span>' + esc(b.say) + (b.math ? '<div class="m">' + mathHTML(b.math, colorOf) + '</div>' : '') + '</span></div>'; }).join('');
+          L.build.slice(0, n).map(function (b, i) { return '<div class="st"' + (i < n - 1 ? ' style="animation:none"' : '') + '><i>' + (i + 1) + '</i><span>' + esc(b.say) + (b.math ? '<div class="m">' + mathHTML(b.math, colorOf) + '</div>' : '') + '</span></div>'; }).join('') + (graph && n >= L.build.length ? '<div class="k">Now play with it</div>' +
+          '<div class="gx"><div data-graph></div><div class="sl"><span>' + esc(graph.x.label || graph.x.symbol) + '</span><input type="range" data-s="x" aria-label="' + esc(graph.x.label || graph.x.symbol) + '"><b></b></div>' +
+          graph.sliders.map(function (s, i) { return '<div class="sl"><span>' + esc(s.label || s.symbol) + '</span><input type="range" data-s="' + i + '" aria-label="' + esc(s.label || s.symbol) + '"><b></b></div>'; }).join('') +
+          '</div><div class="look">🎛 ' + esc(graph.tryThis || 'Drag the sliders and watch the green curve move away from the dashed one.') + '</div>' : '');
       },
       example: function () {
         var S = L.example.steps, n = Math.min(shown.example, S.length);
         return '<p>' + esc(L.example.setup) + '</p>' + S.slice(0, n).map(function (x, i) { return '<div class="st"' + (i < n - 1 ? ' style="animation:none"' : '') + '><i>' + (i + 1) + '</i><span>' + esc(x) + '</span></div>'; }).join('') +
-          (n >= S.length && L.example.answer ? '<div class="say y"><b>So:</b> ' + esc(L.example.answer) + '</div>' : '');
+          (n >= S.length && L.example.answer ? '<div class="say y"><b>So:</b> ' + esc(L.example.answer) + '</div>' : '') + (n >= S.length ? fixesHTML(L) : '');
       },
       check: function () {
         var c = L.check, h = '';
@@ -203,10 +239,10 @@
     }
     function partText() {
       var id = SCENES[at].id;
-      return JSON.stringify(id === 'hook' ? L.hook : id === 'analogy' ? L.analogy : id === 'see' ? { visual: L.visual, notice: L.notice, explore: L.explore } : id === 'build' ? { terms: L.terms, steps: L.build.slice(0, shown.build) } :
+      return JSON.stringify(id === 'hook' ? L.hook : id === 'analogy' ? L.analogy : id === 'see' ? { visual: L.visual, notice: L.notice } : id === 'build' ? { terms: L.terms, steps: L.build.slice(0, shown.build) } :
         id === 'example' ? L.example : id === 'check' ? { check: L.check, trap: L.trap } : { one_line: L.one_line, payoff: L.payoff });
     }
-    function skip(i) { return (i === FIRST_CLOSING && !waitingFor(i) && !L.build.length) || (i === 4 && !waitingFor(i) && !L.example.steps.length && !L.example.setup) || (i === 5 && !waitingFor(i) && !L.check && !(L.trap && L.trap.belief)); }
+    function skip(i) { return (i === 2 && L.visual.kind === 'none' && !L.notice) || (i === FIRST_CLOSING && !waitingFor(i) && !L.build.length) || (i === 4 && !waitingFor(i) && !L.example.steps.length && !L.example.setup) || (i === 5 && !waitingFor(i) && !L.check && !(L.trap && L.trap.belief)); }
 
     function render(focus) {
       while (skip(at) && at < SCENES.length - 1) at++;
@@ -257,7 +293,7 @@
     render(true);
     return {
       // The rest of a lesson that was opened early has arrived (or failed).
-      update: function (lesson) { keep(); L = lesson; colours(); failed = ''; render(true); },
+      update: function (lesson) { keep(); L = lesson; prepare(); failed = ''; render(true); },
       fail: function (msg) { keep(); failed = msg; if (waitingFor(at)) render(); }
     };
   }
@@ -270,5 +306,5 @@
     return '<p class="expl">' + esc(L.one_line) + '</p>' + (L.build || []).filter(function (b) { return b.math; }).map(function (b) { return '<div class="ex" style="padding:8px 12px;margin-bottom:8px">' + mathHTML(b.math, c) + '</div>'; }).join('') + renderVisual(L.visual);
   }
 
-  global.SGTeach = { SCENES: SCENES, CSS: CSS, play: play, summaryHTML: summaryHTML, againHTML: againHTML, compile: compile, graphOf: graphOf, mathHTML: mathHTML };
+  global.SGTeach = { SCENES: SCENES, CSS: CSS, play: play, summaryHTML: summaryHTML, againHTML: againHTML, wrongSums: wrongSums, fixesHTML: fixesHTML, compile: compile, graphOf: graphOf, mathHTML: mathHTML };
 })(typeof window !== 'undefined' ? window : globalThis);
