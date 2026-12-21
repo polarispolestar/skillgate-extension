@@ -220,6 +220,20 @@
     return !!(p && FINANCE.test(p.goal || '') && (!p.language || p.language === 'English') && state.curriculum);
   }
   // Topics the AI should not teach again.
+  var COVERS = [/^(owner\W?s?\s+)?equity\b|assets?\b.*liabilit|balance sheet|accounting equation/i, /compound/i, /recover\w* from (a )?loss|loss(es)? (vs|versus|and|hurt).*gain|volatility drag/i, /present value|time value|discounting/i,
+    /inflation|real return|purchasing power/i, /diversif/i, /\bp\/e\b|price.(to|and).earnings/i, /bond price|bonds?\b.*interest rate|interest rate.*\bbonds?/i, /\bfees?\b|expense ratio/i, /\bbeta\b/i];
+  var SMALL = /^(a|an|and|the|of|in|on|for|to|is|are|what|why|how|your|you|vs|with|understanding|introduction|intro|basic|basics|concept|power)$/;
+  function words(t) { return String(t || '').toLowerCase().replace(/['’]/g, '').replace(/[^\p{L}\p{N} ]+/gu, ' ').split(' ').filter(function (w) { return w && !SMALL.test(w); }).map(function (w) { return w.length > 3 ? w.replace(/(ing|es|s)$/, '') : w; }); }
+  /* Has this topic been taught already, by a core lesson or one of the last 12 AI lessons? */
+  function covered(state, title) {
+    if (applies(state) && COVERS.some(function (r) { return r.test(title); })) return true;
+    var a = words(title);
+    return a.length > 0 && (state.attempts || []).filter(function (x) { return x.ai; }).slice(-12).some(function (x) {
+      var b = words(x.concept); if (!b.length) return false;
+      var same = a.filter(function (w) { return b.indexOf(w) >= 0; }).length;
+      return same === a.length && same === b.length || Math.min(a.length, b.length) > 1 && same === Math.min(a.length, b.length);
+    });
+  }
   function titles(state) { return applies(state) ? LESSONS.map(function (l) { return l.concept_title; }) : []; }
   function next(state) {
     if (!applies(state)) return null;
@@ -233,5 +247,5 @@
     return { id: 'core-' + L.key, level: L.level, lesson: copy };
   }
 
-  global.SGCore = { LESSONS: LESSONS, next: next, titles: titles };
+  global.SGCore = { LESSONS: LESSONS, next: next, titles: titles, applies: applies, covered: covered };
 })(typeof window !== 'undefined' ? window : globalThis);

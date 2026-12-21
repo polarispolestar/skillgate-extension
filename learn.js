@@ -214,7 +214,7 @@ details.again summary{cursor:pointer;color:#8fb8e8;font-size:13.5px;margin-top:1
       return Math.max(1, Math.min(5, Math.round(base)));
     }
 
-    function offline() { stopTimer(); QG.mount(root, opts); }
+    function offline() { stopTimer(); item = null; QG.mount(root, opts); }
 
     async function load() {
       stopTimer();
@@ -231,6 +231,7 @@ details.again summary{cursor:pointer;color:#8fb8e8;font-size:13.5px;margin-top:1
       var r = await send({ type: 'lesson', level: level });
       clearTimeout(slowT);
       if (!r.ok) return showError(r.error);
+      if (r.data.bank) return offline(); // no checked lesson is ready yet
       item = r.data; level = item.level; setNote(); learn();
       if (item.lesson.pendingCheck) checkWhileReading(item);
     }
@@ -242,6 +243,7 @@ details.again summary{cursor:pointer;color:#8fb8e8;font-size:13.5px;margin-top:1
       if (r.ok && r.data.ok) L.verified = true; else L.unverified = true;
       var m = item === it && L.verified && card.querySelector('.meta');
       if (m && !m.querySelector('.chk')) m.insertAdjacentHTML('beforeend', '<span class="chk">✓ double-checked</span>');
+      if (item === it && it.wantsQuiz) quiz();
     }
 
     function showError(msg) {
@@ -276,7 +278,16 @@ details.again summary{cursor:pointer;color:#8fb8e8;font-size:13.5px;margin-top:1
       if (it.lesson.pendingCheck) checkWhileReading(it);
     }
 
+    // Never ask a question whose answer has not been confirmed.
+    function hold(title, body, buttons) {
+      card.innerHTML = header() + meta() + '<div class="body"><h3>' + title + '</h3><p class="sol">' + body + '</p><div class="actions">' + buttons + '<button data-x="off">Answer a built-in question</button></div></div>' + footer();
+      wire();
+      card.querySelector('[data-x="off"]').addEventListener('click', offline);
+      var n = card.querySelector('[data-x="next"]'); if (n) n.addEventListener('click', load);
+    }
     function quiz() {
+      if (item.lesson.pendingCheck) { item.wantsQuiz = true; return hold('<span class="spin"></span>Double-checking your question', 'The tutor is solving it a second time to make sure the answer is right.', ''); }
+      if (item.lesson.unverified) return hold('That question was thrown away', 'The tutor could not confirm its own answer, so it will not count against you. Treat the lesson with care too.', '<button class="primary" data-x="next">Next lesson</button>');
       var G = global.SGGame;
       item.boss = !!(G && G.bossNext(state)); // every 5th question: less time, 2x XP
       var q = item.lesson.question, limit = TIME[q.format][level] * 1000 * (item.boss ? 0.75 : 1);
@@ -360,7 +371,6 @@ details.again summary{cursor:pointer;color:#8fb8e8;font-size:13.5px;margin-top:1
         (aiFeedback ? '<h4>Tutor feedback</h4><div class="lesson">' + esc(aiFeedback) + '</div>' : '') +
         '<h4>Solution</h4><div class="sol" style="white-space:pre-wrap">' + esc(q.solution) + '</div>' +
         (L.fixes && L.fixes.length ? '<div class="sc" style="margin-top:10px">' + global.SGTeach.fixesHTML(L) + '</div>' : '') +
-        (item.lesson.unverified || item.lesson.pendingCheck ? '<div class="mist" style="margin-top:10px">Heads up: the free tutor could not confirm this answer when it double-checked. If it looks wrong, rate it "Possible error in lesson" below.</div>' : '') +
         (correct ? '' : '<div class="actions" style="margin:10px 0 0"><button data-x="why">Explain it another way</button></div><div class="whybox"></div>') +
         (q.common_mistake ? '<h4>Common mistake</h4><div class="mist">' + esc(q.common_mistake) + '</div>' : '') +
         '<h4>Remember</h4><div class="lesson">' + esc(L.key_points.join(' · ')) + '</div>' +

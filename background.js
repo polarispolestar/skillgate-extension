@@ -51,12 +51,20 @@ async function generateLesson(level) {
     review: review ? review.concept + ' (their mistake: ' + review.mistake + ')' : null
   };
   const local = secrets.model === 'local', started = Date.now();
+  const repeats = (t) => !review && (globalThis.SGCore.covered(state, t) || queued.includes(t));
+  // The small model drifts back to favourite topics, so hand it one subtopic that has not been taught yet.
+  const fresh = (unit.subtopics || []).filter((t) => !repeats(t));
+  if (local && !review && fresh.length) args.focus = fresh[Math.floor(Math.random() * fresh.length)];
   let lesson;
   if (!local) lesson = await AI.writeLesson(args);
   else {
     await setKey('sg_status', { at: Date.now(), step: 'writing a lesson' });
     lesson = await AI.openLesson(args);
-    if (lesson.badVisual && !waiting) { const again = await AI.openLesson(args); if (!again.badVisual) lesson = again; }
+    if (repeats(lesson.concept_title) || (lesson.badVisual && !waiting)) {
+      const again = await AI.openLesson(args);
+      if (repeats(lesson.concept_title) || !again.badVisual) lesson = again;
+    }
+    if (repeats(lesson.concept_title) && !waiting) throw new Discarded('it repeated a topic you have already covered');
     // Someone is waiting: let them start on the first scenes now. The page asks for the rest (finishShown).
     if (!waiting) lesson = await closeAndCheck(secrets, state.profile, unit.title, level, args.format, lesson);
   }
@@ -69,22 +77,22 @@ async function generateLesson(level) {
 }
 
 /* The free on-device model makes more mistakes: re-solve each MCQ / numeric question independently and
-   only keep questions whose answer key survives the check (up to 3 tries). The opening is kept. */
+   only keep questions whose answer key survives the check (up to 2 tries). Otherwise the whole lesson is
+   thrown away: a wrong answer key would keep the learner locked out for being right. */
+class Discarded extends Error {}
 async function closeAndCheck(secrets, profile, unitTitle, level, format, opening) {
   let lesson;
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt < 2; attempt++) {
     lesson = await AI.closeLesson({ model: secrets.model, profile, unitTitle, level, format, opening });
     lesson.fixes = globalThis.SGTeach.wrongSums(lesson);
-    if (lesson.fixes.length && attempt < 2 && !waiting) continue; // wrong arithmetic: write it again
+    if (lesson.fixes.length && !waiting) continue; // wrong arithmetic: write it again
     if (lesson.question.format === 'short') return lesson;
     if (waiting) { lesson.pendingCheck = true; return lesson; } // show it now, check it while they read
     await setKey('sg_status', { at: Date.now(), step: 'checking a question' });
     const ok = await answerHolds(secrets, profile, lesson.question).catch(() => null);
     if (ok) { lesson.verified = true; return lesson; }
-    if (ok === null) break;
   }
-  lesson.unverified = true;
-  return lesson;
+  throw new Discarded(lesson.fixes.length ? 'a calculation in it was wrong' : 'its answer could not be confirmed');
 }
 
 async function answerHolds(secrets, profile, q) {
@@ -101,6 +109,10 @@ async function keepAlive(work) {
   try { return await work(); } finally { clearInterval(t); }
 }
 
+// Is this prepared lesson still good to show?
+const usable = (state) => (x) => x.v === LESSON_V && x.curriculumId === (state.curriculum && state.curriculum.id) && Date.now() - x.createdAt < 3 * 86400000 &&
+  !x.lesson.unverified && (x.review || !globalThis.SGCore.covered(state, x.lesson.concept_title));
+
 let refilling = false, waiting = 0, current = null; // current: the lesson the refill is writing right now
 async function refill(level) {
   if (refilling) return; refilling = true;
@@ -108,33 +120,35 @@ async function refill(level) {
 }
 async function refillNow(level) {
   try {
-    const state = await getState();
-    const usable = (x) => x.v === LESSON_V && x.curriculumId === (state.curriculum && state.curriculum.id) && Date.now() - x.createdAt < 3 * 86400000;
-    let q = (await getKey(QUEUE_KEY, [])).filter(usable);
+    const ready = async () => (await getKey(QUEUE_KEY, [])).filter(usable(await getState()));
+    let q = await ready(), thrown = 0;
     const size = queueSize(await getKey(SECRET_KEY, {}));
     while (q.length < size) {
       current = generateLesson(Math.min(5, level + (q.length >> 1))).then(async (item) => {
-        q = (await getKey(QUEUE_KEY, [])).filter(usable).concat([item]).slice(-size - 1);
+        q = (await ready()).concat([item]).slice(-size - 1);
         await setKey(QUEUE_KEY, q);
       });
-      try { await current; } finally { current = null; }
+      try { await current; }
+      catch (e) {
+        if (!(e instanceof Discarded) || ++thrown >= 4) throw e; // give up for now; the next lesson taken starts it again
+        await setKey('sg_status', { at: Date.now(), step: 'replacing a lesson because ' + e.message });
+      } finally { current = null; }
       if (q.some((x) => x.lesson.pendingCheck || x.lesson.partial)) break; // let the learner's own check go first
-      q = (await getKey(QUEUE_KEY, [])).filter(usable); // one may have been taken meanwhile
+      q = await ready(); // one may have been taken meanwhile
     }
     await setKey('sg_status', { at: Date.now(), step: 'refill ok', size: q.length });
   } catch (e) { // prefetch is best effort; keep the reason so Progress can show it
-    await setKey('sg_status', { at: Date.now(), step: 'refill failed', error: AI.describeError(e) }).catch(() => {});
+    await setKey('sg_status', { at: Date.now(), step: 'refill failed', error: e instanceof Discarded ? 'The last lesson was thrown away because ' + e.message + '.' : AI.describeError(e) }).catch(() => {});
   }
 }
 
 // Takes the ready lesson closest to the learner's level. A level or two off beats making them wait.
 async function takeReady(level) {
-  const state = await getState(), cid = state.curriculum && state.curriculum.id;
-  const q = await getKey(QUEUE_KEY, []);
+  const q = (await getKey(QUEUE_KEY, [])).filter(usable(await getState()));
   let best = -1;
   q.forEach((x, i) => {
     const d = Math.abs(x.level - level);
-    if (x.v === LESSON_V && x.curriculumId === cid && d <= 2 && Date.now() - x.createdAt < 3 * 86400000 && (best < 0 || d < Math.abs(q[best].level - level))) best = i;
+    if (d <= 2 && (best < 0 || d < Math.abs(q[best].level - level))) best = i;
   });
   if (best < 0) return null;
   const item = q.splice(best, 1)[0];
@@ -149,6 +163,8 @@ async function takeLesson(level) {
     return { v: LESSON_V, ...core, format: core.lesson.question.format, curriculumId: state.curriculum.id, unitId: unit.id, unitTitle: unit.title, review: null, createdAt: Date.now() };
   }
   let item = await takeReady(level);
+  // Nothing checked is ready. Finance learners get a built-in question instead of an unchecked lesson.
+  if (!item && globalThis.SGCore.applies(state) && state.curriculum.units.length && (await getKey(SECRET_KEY, {})).model === 'local') { refill(level); return { bank: true }; }
   if (!item) {
     waiting++;
     try {

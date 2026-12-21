@@ -201,11 +201,11 @@ For "become like" goals, teach the person's public principles. Never claim to be
 Difficulty 1 = fundamentals, 3 = typical real exam or interview question, 5 = hardest real questions.`;
 const LOCAL_OPENING = `Write the OPENING of the lesson.
 - hook: situation = a concrete scenario with real numbers and a surprising result (under 40 words). question = why that surprise happens. The situation may give starting numbers, but do not state any result you had to calculate. The surprise must be true. Never ask for a definition. Do not give the answer.
-  Good: "Two friends each invest $1,000 at 7%. Ana waits 40 years, Ben waits 30." / "Ana waited only a third longer. Why does she have twice as much?"
-  Bad: "What is compound interest?"
+  Good: "A test for a rare illness is right 99% of the time. You test positive." / "Why are you probably still healthy?" (an example of the style only: never copy its topic)
+  Bad: "What is conditional probability?"
 - analogy: picture = ONE everyday scene that works the same way (under 45 words). links = 2 or 3 lines, each naming a thing from that same scene, like "The snowball = your money".
 - visual: the one picture that makes it click. Include only the fields its kind needs:
-  bar, line, pie: labels + values (same length, 2 to 8), series_name = unit. One label per value, for example labels ["Year 1","Year 2"], values [110,121].
+  bar, line, pie: labels + values (same length, 2 to 8), series_name = unit. One label per value, for example labels ["Mon","Tue"], values [12,15].
   compare: labels, values, values2, series_name, series_name2 (before vs after).
   balance: columns ["Side","Item","Amount"], rows with Side "Assets", "Liabilities" or "Equity"; assets = liabilities + equity.
   flow: steps = 3 to 6 short boxes. timeline: steps like "When — what happened". formula: steps = equation lines.
@@ -214,7 +214,7 @@ const LOCAL_OPENING = `Write the OPENING of the lesson.
 - notice: what to look at in the visual and what it means (under 30 words).
 Pick examples that fit this lesson's concept. Do not reuse the snowball or Ana and Ben.`;
 const LOCAL_CLOSING = `Here is the opening of the lesson. Write the REST, continuing the same story and numbers.
-Use small round numbers so every sum is easy to get exactly right. Write sums as "100 * 1.1 = 110".
+Use small round numbers so every sum is easy to get exactly right. Write sums as "40 * 3 = 120".
 - terms: each symbol you use in build, with its plain meaning (max 4).
 - build: 3 to 5 tiny steps that work the idea out from things the learner already knows. say = one thought with the reason (under 28 words). math = the matching line of maths, or "".
 - explore: include ONLY if build ends in a formula. formula = the right-hand side only, using x.symbol and the slider symbols, for example "P*(1+r/100)^t" with x symbol "t" and sliders "P" and "r". x is an INPUT that appears in the formula, never the result. Write every multiplication as *. y_label = what the formula gives. try_this = one experiment to do.
@@ -262,7 +262,7 @@ export async function explainSimpler({ apiKey, model, profile, concept, part, st
   return structured({ apiKey, model, system, user, schema: EXPLAIN_SCHEMA, effort: 'low' });
 }
 
-function lessonRequest({ profile, unit, level, format, recentTitles, mistakes, memo, review }) {
+function lessonRequest({ profile, unit, level, format, recentTitles, mistakes, memo, review, focus }) {
   return profileText(profile) + `
 
 Unit: ${unit.title}
@@ -273,7 +273,7 @@ Preferred question format: ${format}
 Do not repeat these recent concepts: ${(recentTitles || []).join(' | ') || 'none'}
 Recent mistakes to address: ${(mistakes || []).map((m) => m.concept + ' — ' + m.mistake).join(' | ') || 'none'}
 What we have learned about this learner's preferences from their feedback: ${memo || 'nothing yet'}
-${review ? 'This is a REVIEW lesson. Re-teach this concept the learner got wrong, from a fresh angle, with a new question: ' + review : 'Pick the next most useful concept in this unit for this learner.'}`;
+${review ? 'This is a REVIEW lesson. Re-teach this concept the learner got wrong, from a fresh angle, with a new question: ' + review : focus ? 'Teach exactly this topic, and name it in concept_title: ' + focus : 'Pick the next most useful concept in this unit for this learner.'}`;
 }
 
 /* Claude writes the whole lesson in one go. */
