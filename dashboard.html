@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="icons/icon48.png">
+<script src="web-shim.js"></script>
+<script type="module" src="background.js"></script>
+
+<meta charset="utf-8">
+<title>SkillGate · Progress</title>
+<link rel="stylesheet" href="pages.css">
+</head>
+<body>
+<div class="wrap">
+  <div class="nav"><a class="brand" href="index.html" style="text-decoration:none;color:inherit"><i></i>SkillGate</a><a href="quickstart.html">Setup</a><a class="on" href="dashboard.html">Progress</a><a href="practice.html">Learn</a></div>
+
+  <div class="panel focus" id="goalPanel" style="margin-bottom:14px"></div>
+
+  <div class="panel" style="margin-bottom:14px">
+    <div class="rank"><div><div class="l" style="color:#8b9bb0;font-size:12.5px">Rank</div><div class="title" id="rankTitle">Intern</div></div>
+      <div class="track"><div id="rankBar" style="background:#f5c451;width:0"></div></div>
+      <div class="num" id="rankNext"></div></div>
+  </div>
+
+  <div class="grid kpis" id="kpis"></div>
+
+  <div class="grid two" style="margin-bottom:14px">
+    <div class="panel"><h2>Today's quests</h2><div id="quests"></div></div>
+    <div class="panel"><h2>Badges <span class="empty" id="bcount"></span></h2><div id="badges"></div></div>
+  </div>
+
+  <div class="grid two" style="margin-bottom:14px">
+    <div class="panel"><h2>Your course</h2><div id="course"></div></div>
+    <div class="panel"><h2>AI coach report</h2><div id="coach"></div></div>
+  </div>
+  <div class="panel" style="margin-bottom:14px"><h2>How your tutor is adapting to you</h2><div id="adapt"></div></div>
+
+  <div class="panel" id="focus" style="margin-bottom:14px"></div>
+
+  <div class="grid two" style="margin-bottom:14px">
+    <div class="panel"><h2>Quant bank topics</h2><div id="topics"></div></div>
+    <div class="panel"><h2>Difficulty levels</h2><div id="levels"></div><p class="empty" id="levelNote" style="margin:10px 0 0"></p></div>
+  </div>
+
+  <div class="grid two" style="margin-bottom:14px">
+    <div class="panel"><h2>Questions per day (last 14 days)</h2><div class="days" id="days"></div></div>
+    <div class="panel"><h2>Habits</h2><div id="habits"></div></div>
+  </div>
+
+  <div class="panel" style="margin-bottom:14px">
+    <h2>Mistakes to learn from</h2>
+    <div class="filters"><label>Topic <select id="mTopic"><option value="">All topics</option></select></label><span class="empty" id="mCount"></span></div>
+    <div id="mistakes"></div>
+  </div>
+
+  <div class="panel" style="margin-bottom:14px"><h2>Quant study guide</h2><div id="guide"></div></div>
+
+  <div class="panel">
+    <h2>Settings</h2>
+    <div class="filters">
+      <label>Unlock time (minutes) <input type="number" id="unlockMin" min="1" max="60" style="width:80px"></label>
+      <label>Daily goal (questions) <input type="number" id="dailyGoal" min="1" max="100" style="width:80px"></label>
+      <label>Reminder <select id="remind"><option value="off">Off</option><option value="8">8:00</option><option value="12">12:00</option><option value="17">17:00</option><option value="19">19:00</option><option value="21">21:00</option></select></label>
+      <label>Starting level <select id="startLevel"><option value="1">1 · Warm-up</option><option value="2">2 · Phone screen</option><option value="3">3 · First round</option><option value="4">4 · Superday</option><option value="5">5 · Top desk</option></select></label>
+      <label>Finance focus <select id="finShare"><option value="0">Off (all quant topics)</option><option value="0.5">50% finance</option><option value="0.7">70% finance</option><option value="1">100% finance</option></select></label>
+      <button class="btn" id="save">Save</button><span class="empty" id="saved"></span>
+      <span style="margin-left:auto"></span>
+      <button class="btn danger" id="reset">Reset all progress</button>
+    </div>
+  </div>
+</div>
+<script src="questions.js"></script>
+<script src="game.js"></script>
+<script src="quiz.js"></script>
+<script src="dashboard.js"></script>
+</body>
+</html>

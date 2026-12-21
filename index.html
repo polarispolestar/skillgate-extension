@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="icons/icon48.png">
+<script src="web-shim.js"></script>
+<script type="module" src="background.js"></script>
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SkillGate · Learn one idea at a time</title>
+<meta name="description" content="A free AI tutor that teaches you one idea at a time, with charts and timed exam or interview questions.">
+<link rel="icon" href="icons/icon48.png">
+<link rel="stylesheet" href="pages.css">
+<style>
+  .hero { padding: 30px 0 10px; }
+  .hero h1 { font-size: 40px; line-height: 1.15; margin: 0 0 14px; }
+  .hero p { font-size: 17px; color: #b6c3d4; max-width: 680px; margin: 0 0 22px; }
+  .cta { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 30px; }
+  .cta .btn { font-size: 16px; padding: 13px 22px; text-decoration: none; }
+  .feats { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin-bottom: 26px; }
+  .feats .panel h3 { margin: 0 0 6px; font-size: 15px; }
+  .feats .panel p { margin: 0; color: #8b9bb0; font-size: 13.5px; }
+  .steps3 { counter-reset: s; list-style: none; padding: 0; margin: 0; }
+  .steps3 li { counter-increment: s; margin: 0 0 10px; padding-left: 34px; position: relative; color: #d5dee8; }
+  .steps3 li:before { content: counter(s); position: absolute; left: 0; top: -1px; width: 24px; height: 24px; border-radius: 50%; background: #0f2a1f; color: #7ff0bf; display: grid; place-items: center; font-size: 13px; font-weight: 700; }
+  .foot { color: #8b9bb0; font-size: 13px; margin-top: 26px; }
+  .foot a { color: #7fb4ff; }
+</style>
+</head>
+<body>
+<div class="wrap" style="max-width:960px">
+  <div class="nav"><a class="brand" href="index.html" style="text-decoration:none;color:inherit"><i></i>SkillGate</a><a class="on" href="index.html">Home</a><a href="practice.html">Learn</a><a href="dashboard.html">Progress</a><a href="quickstart.html">Setup</a></div>
+
+  <div class="hero">
+    <h1>Learn one idea at a time.</h1>
+    <p>Pick what you're training for. A free AI tutor builds you a course. Each lesson teaches one idea with a chart, then asks you a timed question like the real exam or interview.</p>
+    <div class="cta" id="cta">
+      <a class="btn primary" href="quickstart.html">Get started (free)</a>
+      <a class="btn" href="practice.html?mode=bank">Try a finance question now</a>
+    </div>
+  </div>
+
+  <div class="feats">
+    <div class="panel"><h3>Any goal</h3><p>Exams like JEE, NEET, SAT, GMAT and CFA. Over 100 job interviews. Skills. Or "become the next Warren Buffett".</p></div>
+    <div class="panel"><h3>Lessons that click</h3><p>A puzzle, an everyday picture, a graph you can play with, then the idea built one small step at a time.</p></div>
+    <div class="panel"><h3>Timed questions</h3><p>Multiple choice, numbers or written answers. Two hints. Full solution and the most common mistake after.</p></div>
+    <div class="panel"><h3>Gets harder</h3><p>Levels rise as you improve. Mistakes come back later from a new angle until you get them.</p></div>
+    <div class="panel"><h3>Learns from you</h3><p>Rate lessons. After 5 ratings your tutor changes how it teaches you.</p></div>
+    <div class="panel"><h3>Free and private</h3><p>Uses the AI built into Chrome, on your computer. No account. Your progress stays in your browser.</p></div>
+  </div>
+
+  <div class="panel">
+    <h2>How it works</h2>
+    <ol class="steps3">
+      <li>Answer 2 quick questions: your goal and your level.</li>
+      <li>Click <b>Start learning</b>. Chrome downloads its free AI model once, then your tutor writes your course.</li>
+      <li>Open <b>Learn</b>. Read the lesson, answer the question, and watch your progress grow.</li>
+    </ol>
+  </div>
+
+  <p class="foot">The free AI needs a recent Chrome on a computer with about 22 GB free disk space and 16 GB of RAM or a graphics card with more than 4 GB. If it can't run, you still get the built-in finance and quant questions, or you can use Claude with your own API key in <a href="onboarding.html">Full setup</a>. There is also a Chrome extension version that locks distracting sites until you answer.</p>
+</div>
+<script src="questions.js"></script>
+<script src="quiz.js"></script>
+<script>
+  // Returning learners go straight to their lessons.
+  (async function () {
+    var s = (await chrome.storage.local.get('quantgate_state_v1')).quantgate_state_v1;
+    if (s && s.profile) document.getElementById('cta').innerHTML =
+      '<a class="btn primary" href="practice.html">Continue learning: ' + QuantGate.esc(s.profile.goal) + '</a><a class="btn" href="dashboard.html">My progress</a>';
+  })();
+</script>
+</body>
+</html>

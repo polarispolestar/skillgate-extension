@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="icons/icon48.png">
+<script src="web-shim.js"></script>
+<script type="module" src="background.js"></script>
+
+<meta charset="utf-8">
+<title>SkillGate · Quick start</title>
+<link rel="stylesheet" href="pages.css">
+<style>
+  .q { margin-bottom: 18px; }
+  .q h2 { font-size: 16px; margin: 0 0 4px; }
+  .q p.hint { color: #8b9bb0; font-size: 13px; margin: 0 0 12px; }
+  .opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+  .opt { text-align: left; cursor: pointer; background: #0a1018; border: 1px solid #1f2b3a; border-radius: 12px; padding: 13px 14px; color: #e6edf3; font: inherit; }
+  .opt:hover { border-color: #3a5068; }
+  .opt.on { border-color: #3ddc97; box-shadow: 0 0 0 3px #3ddc9722; }
+  .opt b { display: block; font-size: 14.5px; margin-bottom: 4px; }
+  .opt span { color: #8b9bb0; font-size: 12.5px; }
+  .opt .tick { float: right; color: #3ddc97; visibility: hidden; }
+  .opt.on .tick { visibility: visible; }
+  .other { margin-top: 10px; width: 100%; font: inherit; background: #0a1018; color: #e6edf3; border: 1px solid #2a3a4e; border-radius: 8px; padding: 10px 12px; }
+  .status { margin-top: 12px; font-size: 14px; }
+  .status.ok { color: #7ff0bf; } .status.bad { color: #ff9a9a; }
+  .spin { width: 16px; height: 16px; border: 3px solid #1f2b3a; border-top-color: #3ddc97; border-radius: 50%; animation: sp .9s linear infinite; display: inline-block; vertical-align: -3px; margin-right: 8px; }
+  @keyframes sp { to { transform: rotate(360deg); } }
+  .go { font-size: 16px; padding: 13px 22px; }
+  .small { color: #8b9bb0; font-size: 12.5px; }
+  .small a { color: #7fb4ff; }
+</style>
+</head>
+<body>
+<div class="wrap" style="max-width:860px">
+  <div class="nav"><a class="brand" href="index.html" style="text-decoration:none;color:inherit"><i></i>SkillGate</a><a class="on" href="quickstart.html">Quick start</a><a href="onboarding.html">Full setup</a><a href="dashboard.html">Progress</a><a href="practice.html">Learn</a></div>
+  <h1>Welcome to SkillGate</h1>
+  <p class="sub" id="qsSub">Answer 3 questions. Every time you open a locked site, a free AI tutor teaches you one concept and asks one timed question. Answer it to unlock the site for 5 minutes.</p>
+
+  <div class="panel q">
+    <h2>1. What do you want to train for?</h2>
+    <p class="hint">Pick one, or type your own (an exam like NEET-UG or SAT, a job like "Goldman Sachs IB analyst", or a skill like "Learn Python").</p>
+    <div class="opts" id="goal"></div>
+    <input class="other" id="goalOther" placeholder="Something else? Type it here">
+  </div>
+
+  <div class="panel q" id="sitesPanel">
+    <h2>2. Which sites should be locked?</h2>
+    <p class="hint">Pick any.</p>
+    <div class="opts" id="sites"></div>
+  </div>
+
+  <div class="panel q">
+    <h2 id="levelQ">3. What is your current level?</h2>
+    <p class="hint">Questions start here and get harder as you improve.</p>
+    <div class="opts" id="level"></div>
+  </div>
+
+  <div class="panel q">
+    <button class="btn primary go" id="start">Start learning</button>
+    <div class="status" id="st"></div>
+    <p class="small" style="margin-top:14px">Uses Chrome's built-in AI: free, private, runs on your computer. The first time, Chrome downloads its model (a few GB). Want Claude instead, another language, or more options? Use <a href="onboarding.html">Full setup</a>.</p>
+  </div>
+</div>
+<script src="questions.js"></script>
+<script src="quiz.js"></script>
+<script src="local-ai.js"></script>
+<script src="quickstart.js"></script>
+</body>
+</html>
