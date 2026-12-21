@@ -19,7 +19,7 @@
   var A = s.attempts, n = A.length, correct = A.filter(function (a) { return a.correct; }).length;
 
   // Goal, course, coach, adaptation (AI tutor)
-  var store = await chrome.storage.local.get(['sg_secrets', 'sg_memo', 'sg_coach', 'sg_status', 'sg_queue']);
+  var store = await chrome.storage.local.get(['sg_secrets', 'sg_memo', 'sg_coach', 'sg_status', 'sg_queue', 'sg_speed']);
   var prof = s.profile, cur = s.curriculum, memo = store.sg_memo || {}, aiOn = !!(prof && prof.goalType !== 'quant' && store.sg_secrets && (store.sg_secrets.apiKey || store.sg_secrets.model === 'local'));
   $('goalPanel').innerHTML = prof
     ? '<h2>Training for: ' + esc(prof.goal) + '</h2><p class="sub" style="margin:0 0 10px">' + esc([prof.level, prof.region, prof.language, prof.deadline ? 'target ' + prof.deadline : ''].filter(Boolean).join(' · ')) +
@@ -29,7 +29,8 @@
     var stt = store.sg_status || {}, ready = (store.sg_queue || []).length;
     var line = ready + ' lesson' + (ready === 1 ? '' : 's') + ' ready. ' +
       (stt.step === 'refill failed' ? 'Last problem (' + ago(stt.at) + '): ' + stt.error :
-       stt.step && stt.step !== 'refill ok' && Date.now() - stt.at < 10 * 60000 ? 'Tutor is ' + stt.step + '…' : '');
+       stt.step && stt.step !== 'refill ok' && Date.now() - stt.at < 10 * 60000 ? 'Tutor is ' + stt.step + '…' : '') +
+      (store.sg_speed ? ' Last lesson took ' + Math.round(store.sg_speed.ms / 1000) + ' s to write.' : '');
     $('goalPanel').insertAdjacentHTML('beforeend', '<p class="empty" style="margin:12px 0 0" id="tutorStatus">' + esc(line) + '</p>');
   }
   if (cur && cur.units) {

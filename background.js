@@ -49,17 +49,19 @@ async function generateLesson(level) {
   // The free on-device model makes more mistakes: re-solve each MCQ / numeric question independently
   // and only keep questions whose answer key survives the check (up to 3 tries).
   let lesson;
-  const check = secrets.model === 'local';
+  const check = secrets.model === 'local', started = Date.now();
   for (let attempt = 0; attempt < (check ? 3 : 1); attempt++) {
     await setKey('sg_status', { at: Date.now(), step: 'writing lesson ' + (attempt + 1) });
     lesson = await AI.writeLesson(args);
     await setKey('sg_status', { at: Date.now(), step: 'checking lesson ' + (attempt + 1), format: lesson.question.format });
     if (!check || lesson.question.format === 'short') break;
+    if (waiting) { lesson.pendingCheck = true; break; } // someone is waiting: show it now, check it while they read
     const ok = await answerHolds(secrets, state.profile, lesson.question).catch(() => null);
     lesson.verified = ok === true;
     if (ok !== false) break;
   }
-  if (check && lesson.question.format !== 'short' && !lesson.verified) lesson.unverified = true;
+  if (check && lesson.question.format !== 'short' && !lesson.verified && !lesson.pendingCheck) lesson.unverified = true;
+  await setKey('sg_speed', { ms: Date.now() - started, at: Date.now() });
   return {
     id: 'ai-' + Date.now() + '-' + Math.floor(Math.random() * 1e6),
     curriculumId: state.curriculum.id, unitId: unit.id, unitTitle: unit.title, level,
@@ -81,7 +83,7 @@ async function keepAlive(work) {
   try { return await work(); } finally { clearInterval(t); }
 }
 
-let refilling = false;
+let refilling = false, waiting = 0, current = null; // current: the lesson the refill is writing right now
 async function refill(level) {
   if (refilling) return; refilling = true;
   try { await keepAlive(() => refillNow(level)); } finally { refilling = false; }
@@ -92,9 +94,13 @@ async function refillNow(level) {
     let q = (await getKey(QUEUE_KEY, [])).filter((x) => x.curriculumId === (state.curriculum && state.curriculum.id) && Date.now() - x.createdAt < 3 * 86400000);
     const size = queueSize(await getKey(SECRET_KEY, {}));
     while (q.length < size) {
-      const item = await generateLesson(Math.min(5, level + (q.length >> 1)));
-      q = (await getKey(QUEUE_KEY, [])).concat([item]).slice(-size - 1);
-      await setKey(QUEUE_KEY, q);
+      current = generateLesson(Math.min(5, level + (q.length >> 1))).then(async (item) => {
+        q = (await getKey(QUEUE_KEY, [])).concat([item]).slice(-size - 1);
+        await setKey(QUEUE_KEY, q);
+      });
+      try { await current; } finally { current = null; }
+      if (q.some((x) => x.lesson.pendingCheck)) break; // let the learner's own check go first
+      q = await getKey(QUEUE_KEY, []); // one may have been taken meanwhile
     }
     await setKey('sg_status', { at: Date.now(), step: 'refill ok', size: q.length });
   } catch (e) { // prefetch is best effort; keep the reason so Progress can show it
@@ -102,16 +108,40 @@ async function refillNow(level) {
   }
 }
 
-async function takeLesson(level) {
-  const state = await getState();
-  const cid = state.curriculum && state.curriculum.id;
+// Takes the ready lesson closest to the learner's level. A level or two off beats making them wait.
+async function takeReady(level) {
+  const state = await getState(), cid = state.curriculum && state.curriculum.id;
   const q = await getKey(QUEUE_KEY, []);
-  const i = q.findIndex((x) => x.curriculumId === cid && Math.abs(x.level - level) <= 1 && Date.now() - x.createdAt < 3 * 86400000);
-  let item;
-  if (i > -1) { item = q.splice(i, 1)[0]; await setKey(QUEUE_KEY, q); }
-  else item = await generateLesson(level);
-  refill(Math.min(5, level + 1)); // keep the next lessons ready
+  let best = -1;
+  q.forEach((x, i) => {
+    const d = Math.abs(x.level - level);
+    if (x.curriculumId === cid && d <= 2 && Date.now() - x.createdAt < 3 * 86400000 && (best < 0 || d < Math.abs(q[best].level - level))) best = i;
+  });
+  if (best < 0) return null;
+  const item = q.splice(best, 1)[0];
+  await setKey(QUEUE_KEY, q);
   return item;
+}
+async function takeLesson(level) {
+  let item = await takeReady(level);
+  if (!item) {
+    waiting++;
+    try {
+      // If a lesson is already being written, wait for that one instead of starting a second.
+      if (current) { await keepAlive(() => current).catch(() => {}); item = await takeReady(level); }
+      if (!item) item = await keepAlive(() => generateLesson(level));
+    } finally { waiting--; }
+  }
+  if (!item.lesson.pendingCheck) refill(Math.min(5, level + 1)); // keep the next lessons ready
+  return item;
+}
+
+// Checks the answer key of a lesson that was shown before its check, then refills the queue.
+async function verifyShown(m) {
+  try {
+    const [state, secrets] = await Promise.all([getState(), getKey(SECRET_KEY, {})]);
+    return { ok: await keepAlive(() => answerHolds(secrets, state.profile, m.question)) };
+  } finally { refill(Math.min(5, (m.level || 3) + 1)); }
 }
 
 /* ---------------- feedback → preference memo ("learning from your feedback") ---------------- */
@@ -186,6 +216,7 @@ AI.setLocalEngine(localLLM);
 const handlers = {
   open: async (m) => { if (/^(dashboard|practice|onboarding|quickstart)\.html(\?.*)?$/.test(m.page)) await chrome.tabs.create({ url: chrome.runtime.getURL(m.page) }); return {}; },
   lesson: async (m) => takeLesson(m.level || 3),
+  verify: async (m) => verifyShown(m),
   prefetch: async (m) => { refill(m.level || 3); return {}; },
   grade: async (m) => {
     const [state, secrets] = await Promise.all([getState(), getKey(SECRET_KEY, {})]);
@@ -289,10 +320,7 @@ handlers.autoCourse = async () => autoCourse();
 
 chrome.runtime.onInstalled.addListener(async (d) => {
   const state = await getState();
-  if (d.reason === 'update') { // lessons written by an older version skip newer checks: write fresh ones
-    await setKey(QUEUE_KEY, []);
-    if (state.profile && state.curriculum) refill((state.settings && state.settings.startLevel) || 3).catch(() => {});
-  }
+  if (d.reason === 'update' && state.profile && state.curriculum) refill((state.settings && state.settings.startLevel) || 3).catch(() => {});
   await syncBlocking(d.reason === 'update').catch(() => {});
 });
 

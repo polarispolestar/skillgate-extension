@@ -231,6 +231,16 @@ details.again summary{cursor:pointer;color:#8fb8e8;font-size:13.5px;margin-top:1
       clearTimeout(slowT);
       if (!r.ok) return showError(r.error);
       item = r.data; level = item.level; setNote(); learn();
+      if (item.lesson.pendingCheck) checkWhileReading(item);
+    }
+
+    // This lesson was shown before its answer was double-checked. Check it while the learner reads.
+    async function checkWhileReading(it) {
+      var L = it.lesson, r = await send({ type: 'verify', question: L.question, level: it.level });
+      delete L.pendingCheck;
+      if (r.ok && r.data.ok) L.verified = true; else L.unverified = true;
+      var m = item === it && L.verified && card.querySelector('.meta');
+      if (m && !m.querySelector('.chk')) m.insertAdjacentHTML('beforeend', '<span class="chk">✓ double-checked</span>');
     }
 
     function showError(msg) {
@@ -343,7 +353,7 @@ details.again summary{cursor:pointer;color:#8fb8e8;font-size:13.5px;margin-top:1
         '<dl class="ans"><dt>Your answer</dt><dd>' + (timedOut ? '(no answer)' : esc(answerText)) + '</dd><dt>Correct answer</dt><dd>' + esc(q.answer_text) + '</dd></dl>' +
         (aiFeedback ? '<h4>Tutor feedback</h4><div class="lesson">' + esc(aiFeedback) + '</div>' : '') +
         '<h4>Solution</h4><div class="sol" style="white-space:pre-wrap">' + esc(q.solution) + '</div>' +
-        (item.lesson.unverified ? '<div class="mist" style="margin-top:10px">Heads up: the free tutor could not confirm this answer when it double-checked. If it looks wrong, rate it "Possible error in lesson" below.</div>' : '') +
+        (item.lesson.unverified || item.lesson.pendingCheck ? '<div class="mist" style="margin-top:10px">Heads up: the free tutor could not confirm this answer when it double-checked. If it looks wrong, rate it "Possible error in lesson" below.</div>' : '') +
         (q.common_mistake ? '<h4>Common mistake</h4><div class="mist">' + esc(q.common_mistake) + '</div>' : '') +
         '<h4>Remember</h4><div class="lesson">' + esc(L.key_points.join(' · ')) + '</div>' +
         feedbackBox() + '<div class="actions">' + btns + '</div></div>' + footer();

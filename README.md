@@ -27,7 +27,7 @@ SkillGate is also available as a website for computers where extensions cannot b
 - **Adaptive difficulty.** There are five levels. The level rises with each unlock and with sustained accuracy.
 - **Spaced review.** Incorrect answers are saved and returned later from a different angle until they are answered correctly.
 - **Learner feedback.** Users rate lessons. After five ratings, the tutor adjusts its teaching style to the user's preferences.
-- **Answer verification.** The free tutor solves each question a second time before it is shown. If the two answers differ, the question is rewritten.
+- **Answer verification.** The free tutor solves each multiple-choice and numeric question a second time. Lessons prepared in advance are rewritten if the two answers differ. A lesson written on demand is checked while the user reads it, and a warning is shown if the answer cannot be confirmed.
 
 ### Visuals
 

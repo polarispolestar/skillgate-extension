@@ -158,6 +158,40 @@ Create 10 to 16 units that take this learner from their current level to their g
   return structured({ apiKey, model, system, user, schema: CURRICULUM_SCHEMA, effort: 'high' });
 }
 
+/* The on-device model's speed depends mostly on how much it has to write, so it gets shorter
+   instructions and a schema with only the fields this question format needs. */
+const LOCAL_TUTOR_SYSTEM = `You are an expert tutor. Write one short lesson that teaches ONE concept for the learner's goal, then one realistic question about it.
+Be brief. Accuracy matters most: only state facts you are sure of, and re-check every number. Plain text, no markdown.
+- explanation: under 80 words. key_points: exactly 3, under 12 words each. example: under 45 words.
+- visual: the one visual that best explains the concept. Include only the fields its kind needs:
+  bar, line, pie: labels + values (same length, 2 to 8), series_name = unit. line also suits payoff diagrams.
+  compare: labels, values, values2, series_name, series_name2 (before vs after).
+  balance: columns ["Side","Item","Amount"], rows with Side "Assets", "Liabilities" or "Equity"; assets = liabilities + equity.
+  flow: steps = 3 to 6 short boxes. timeline: steps like "When — what happened". formula: steps = equation lines.
+  table: columns + rows (max 5 rows). none: if no visual helps.
+- question hints: exactly 2, under 20 words each, never giving the answer. solution: step by step, under 60 words. common_mistake: under 20 words.
+- difficulty 1 = fundamentals, 3 = typical real exam or interview question, 5 = hardest real questions.
+For "become like" goals, teach the person's public principles. Never claim to be them and never invent quotes. Content is educational, not personal advice.`;
+const LOCAL_FORMAT = {
+  mcq: 'Multiple choice: exactly 4 options based on real mistakes. Work out the solution first, then set correct_option to the 0-based index of the right option.',
+  numeric: 'Numeric: work out the solution first, then set numeric_answer, an absolute numeric_tolerance for rounding, and answer_text with units.',
+  short: 'Open question: answer_text is a model answer under 60 words with the points a grader should look for.'
+};
+function localLessonSchema(format) {
+  const v = LESSON_SCHEMA.properties.visual;
+  const extra = format === 'mcq' ? { options: { type: 'array', items: S, minItems: 4, maxItems: 4 }, solution: S, correct_option: { type: 'integer' } }
+    : format === 'numeric' ? { solution: S, numeric_answer: { type: 'number' }, numeric_tolerance: { type: 'number' }, answer_text: S }
+      : { answer_text: S, solution: S };
+  return obj({ concept_title: S, explanation: S, key_points: SA, example: S,
+    visual: { ...v, required: ['kind', 'title'] }, question: obj({ prompt: S, ...extra, hints: SA, common_mistake: S }) });
+}
+function fillLocalLesson(l, format, level) {
+  const q = l.question, options = q.options || [];
+  return { ...l, difficulty: level,
+    visual: { kind: 'none', title: '', caption: '', labels: [], values: [], values2: [], series_name: '', series_name2: '', steps: [], columns: [], rows: [], ...l.visual },
+    question: { options, correct_option: 0, numeric_answer: 0, numeric_tolerance: 0, ...q, format, answer_text: q.answer_text || options[q.correct_option] || '' } };
+}
+
 export async function writeLesson({ apiKey, model, profile, unit, level, format, recentTitles, mistakes, memo, review }) {
   const user = profileText(profile) + `
 
@@ -170,6 +204,10 @@ Do not repeat these recent concepts: ${(recentTitles || []).join(' | ') || 'none
 Recent mistakes to address: ${(mistakes || []).map((m) => m.concept + ' — ' + m.mistake).join(' | ') || 'none'}
 What we have learned about this learner's preferences from their feedback: ${memo || 'nothing yet'}
 ${review ? 'This is a REVIEW lesson. Re-teach this concept the learner got wrong, from a fresh angle, with a new question: ' + review : 'Pick the next most useful concept in this unit for this learner.'}`;
+  if (model === LOCAL_MODEL) {
+    const l = await structured({ model, system: LOCAL_TUTOR_SYSTEM, user: user + '\n' + LOCAL_FORMAT[format], schema: localLessonSchema(format) });
+    return sanitizeLesson(fillLocalLesson(l, format, level));
+  }
   const lesson = await structured({ apiKey, model, system: TUTOR_SYSTEM, user, schema: LESSON_SCHEMA, effort: 'medium' });
   return sanitizeLesson(lesson);
 }
@@ -194,7 +232,7 @@ const VERIFY_SCHEMA = obj({ working: S, chosen_option: { type: 'integer' }, nume
 /* Independent re-solve of a generated question, used to catch wrong answer keys before the learner sees them. */
 export async function verifyQuestion({ apiKey, model, profile, question }) {
   const mcq = question.format === 'mcq';
-  const system = 'You are a careful examiner checking a practice question. Solve it yourself, step by step, without assuming any answer is correct. Write your working first, then your final answer. ' +
+  const system = 'You are a careful examiner checking a practice question. Solve it yourself, step by step, without assuming any answer is correct. Write your working first (under 80 words), then your final answer. ' +
     (mcq ? 'Put the 0-based index of the correct option in chosen_option and 0 in numeric_answer.' : 'Put the final number in numeric_answer (no units) and 0 in chosen_option.');
   const user = 'Subject: ' + profile.goal + '\nQuestion: ' + question.prompt +
     (mcq ? '\nOptions:\n' + question.options.map((o, i) => i + ': ' + o).join('\n') : '\nGive a single number as the answer.');

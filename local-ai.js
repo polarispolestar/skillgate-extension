@@ -34,15 +34,38 @@
     var system = req.system + (lang === 'en' && req.language && req.language !== 'English'
       ? '\nWrite in English (the on-device model cannot write ' + req.language + ').' : '') +
       '\nReply only with JSON that matches the required format.';
-    var session = await LM.create({
+    var opts = {
       initialPrompts: [{ role: 'system', content: system }],
       expectedInputs: [{ type: 'text', languages: ['en', lang] }],
       expectedOutputs: [{ type: 'text', languages: [lang] }]
-    });
+    };
+    var key = lang + '|' + system, reused = warm.has(key);
+    busy++; clearTimeout(idleTimer);
     try {
-      var text = await session.prompt(req.user, { responseConstraint: req.schema, omitResponseConstraintInput: false });
-      return JSON.parse(text);
-    } finally { session.destroy(); }
+      try { return await ask(LM, key, opts, req); }
+      catch (e) {
+        drop(key);
+        if (!reused) throw e;
+        return await ask(LM, key, opts, req); // the warm session had gone stale: start a new one
+      }
+    } finally {
+      busy--;
+      if (!busy) { clearTimeout(idleTimer); idleTimer = setTimeout(function () { Array.from(warm.keys()).forEach(drop); }, IDLE_MS); }
+    }
+  }
+
+  /* Loading the model and reading the instructions is slow, so keep one warm session per set of
+     instructions and clone it for each call. Released after a few idle minutes to free GPU memory. */
+  var warm = new Map(), busy = 0, idleTimer = null, IDLE_MS = 3 * 60000;
+  function drop(key) {
+    var p = warm.get(key); warm.delete(key);
+    if (p) p.then(function (s) { s.destroy(); }).catch(function () {});
+  }
+  async function ask(LM, key, opts, req) {
+    if (!warm.has(key)) warm.set(key, LM.create(opts));
+    var base = await warm.get(key), session = await base.clone();
+    try { return JSON.parse(await session.prompt(req.user, { responseConstraint: req.schema, omitResponseConstraintInput: false })); }
+    finally { session.destroy(); }
   }
 
   g.SGLocal = { status: status, enable: enable, run: run, langOf: langOf };
