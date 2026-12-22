@@ -3,7 +3,7 @@
 (function (global) {
   var QG = global.QuantGate, esc = QG.esc, fmtTime = QG.fmtTime;
   var SECRET_KEY = 'sg_secrets', MEMO_KEY = 'sg_memo';
-  var TIME = { mcq: [0, 60, 75, 90, 120, 150], numeric: [0, 90, 120, 150, 180, 240], short: [0, 120, 150, 180, 240, 300] };
+  var TIME = { mcq: [0, 90, 90, 100, 120, 150], numeric: [0, 150, 150, 165, 180, 240], short: [0, 180, 180, 180, 240, 300] };
   var hasChrome = typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage && chrome.storage;
 
   var CSS = '\
@@ -11,6 +11,9 @@
 @keyframes sp{to{transform:rotate(360deg)}}\
 .loading{padding:30px 20px;color:#b6c3d4;font-size:15px}\
 .muted{color:#8b9bb0;font-size:13px}\
+.lad{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:14px 20px 0}.meta:has(+.lad) .chip.lv{display:none}.lad button{background:none;border:0;border-radius:0;padding:0 0 4px;color:#8b9bb0;font-size:12.5px;font-weight:600;text-align:left;overflow:hidden;text-overflow:ellipsis}\
+.lad i{display:block;height:5px;border-radius:3px;background:#1f2b3a;margin-bottom:7px}.lad .on i{background:#2a6b8a}.lad .cur{color:#5fe7ff}.lad .cur i{background:#5fe7ff}.lad button:hover:not(:disabled){color:#e6edf3}.lad button:disabled{opacity:.55;cursor:default}\
+@media (max-width:520px){.lad{padding:12px 14px 0}.lad{gap:4px}.lad button{font-size:9.5px;text-overflow:clip}}\
 h2.ct{font-size:21px;margin:0 0 10px;color:#fff}\
 .expl{font-size:15.5px;line-height:1.65;color:#dbe4ee;margin:0 0 14px;white-space:pre-wrap}\
 ul.kp{margin:0 0 14px;padding-left:20px}ul.kp li{margin-bottom:6px;color:#d5dee8}\
@@ -184,16 +187,15 @@ details.again summary{cursor:pointer;color:#8fb8e8;font-size:13.5px;margin-top:1
     if (!aiUsable(ctx)) return QG.mount(root, opts);
 
     var mode = opts.mode || 'practice', site = opts.siteName || 'this site';
-    root.innerHTML = '<style>' + QG.CSS + CSS + global.SGTeach.CSS + (global.SGGame ? global.SGGame.CSS : '') + '</style><div class="qg ' + (mode === 'gate' ? 'gate' : '') + '"><div class="card"></div><div class="note"></div></div>';
+    root.innerHTML = '<style>' + QG.CSS + CSS + global.SGTeach.CSS + global.SGScenes.CSS + (global.SGGame ? global.SGGame.CSS : '') + '</style><div class="qg ' + (mode === 'gate' ? 'gate' : '') + '"><div class="card"></div><div class="note"></div></div>';
     var card = root.querySelector('.card'), note = root.querySelector('.note');
-    var state, item, level, started, timerId = null, hintsUsed = 0, finished = false;
+    var state, item, level, started, timerId = null, hintsUsed = 0, finished = false, picked = 0, floor = 1; // picked: a level the learner chose by hand
 
     function stopTimer() { if (timerId) { clearInterval(timerId); timerId = null; } }
     function header() {
-      var rk = QG.rankOf(state.xp), ladder = '';
-      for (var L = 1; L <= 5; L++) ladder += '<span class="' + (L < level ? 'on' : L === level ? 'cur' : '') + '"></span>';
+      var rk = QG.rankOf(state.xp);
       return '<div class="top"><div class="brand"><i></i>SkillGate</div><div class="who"><span><b>' + esc(rk.title) + '</b></span><span>' + state.xp +
-        ' XP</span><span>Streak <b>' + state.streak + '</b></span></div></div><div class="ladder" title="Difficulty ladder">' + ladder + '</div>';
+        ' XP</span><span>Streak <b>' + state.streak + '</b></span></div></div>';
     }
     function footer() {
       var left = mode === 'gate' ? 'Learn, then answer correctly to unlock ' + esc(site) + ' for ' + state.settings.unlockMinutes + ' min. Each unlock gets harder.' : 'Practice mode: answers count toward your progress.';
@@ -216,12 +218,31 @@ details.again summary{cursor:pointer;color:#8fb8e8;font-size:13.5px;margin-top:1
 
     function offline() { stopTimer(); item = null; QG.mount(root, opts); }
 
+    // Five named steps, beginner to professional. The lock screen only lets you go up.
+    function ladderHTML() {
+      return '<div class="lad" role="group" aria-label="Question level">' + [1, 2, 3, 4, 5].map(function (n) {
+        var off = mode === 'gate' && n < floor;
+        return '<button type="button" data-lv="' + n + '" class="' + (n === level ? 'cur' : n < level ? 'on' : '') + '"' + (n === level ? ' aria-current="true"' : '') + (off ? ' disabled title="The lock screen only lets you go up. Lower it on the Progress page."' : '') + '><i></i>' + QG.LEVEL_NAME[n] + '</button>'; }).join('') + '</div>';
+    }
+    function wireLadder() {
+      card.querySelectorAll('[data-lv]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var n = +b.getAttribute('data-lv'), L = item.lesson; if (n === level) return;
+          picked = n;
+          if (!L.byLevel) return load(); // an AI lesson is written for one level, so get another
+          level = item.level = n; L.question = L.byLevel[n - 1]; L.difficulty = n;
+          var box = card.querySelector('.lad'); box.insertAdjacentHTML('afterend', ladderHTML()); box.remove(); card.querySelector('.chip.lv').textContent = QG.LEVEL_NAME[n]; wireLadder();
+          var f = card.querySelector('[data-lv="' + n + '"]'); if (f) f.focus();
+        });
+      });
+    }
+
     async function load() {
       stopTimer();
       state = await QG.Store.get();
       ctx = await context();
-      level = computeLevel(); item = null; setNote();
-      card.innerHTML = header() + '<div class="loading"><span class="spin"></span>Your AI tutor is preparing a level ' + level + ' lesson for <b>' + esc(state.profile.goal) +
+      floor = computeLevel(); level = Math.max(picked, mode === 'gate' ? floor : 0) || floor; item = null; setNote();
+      card.innerHTML = header() + '<div class="loading"><span class="spin"></span>Your AI tutor is preparing ' + (/^[AEIOU]/.test(QG.LEVEL_NAME[level]) ? 'an ' : 'a ') + QG.LEVEL_NAME[level] + ' lesson for <b>' + esc(state.profile.goal) +
         '</b>…<div class="muted" style="margin-top:10px">Usually ready instantly; a fresh one takes a few seconds to start.</div><div class="slow"></div></div>' + footer();
       wire();
       var slowT = setTimeout(function () {
@@ -256,7 +277,7 @@ details.again summary{cursor:pointer;color:#8fb8e8;font-size:13.5px;margin-top:1
     }
 
     function meta(extra) {
-      return '<div class="meta"><span class="chip lv">Level ' + level + ' · ' + QG.LEVEL_NAME[level] + '</span><span class="chip">' + esc(item.unitTitle) + '</span>' +
+      return '<div class="meta"><span class="chip lv">' + QG.LEVEL_NAME[level] + '</span><span class="chip">' + esc(item.unitTitle) + '</span>' +
         (item.review ? '<span class="chip rv">Review: you missed this before</span>' : '') +
         (item.lesson.core ? '<span class="chk" title="Written in full and checked, not made up on the spot">✓ core lesson</span>' : item.lesson.verified ? '<span class="chk" title="The tutor solved this question a second time and got the same answer">✓ double-checked</span>' : '') + (extra || '') + '</div>';
     }
@@ -264,8 +285,8 @@ details.again summary{cursor:pointer;color:#8fb8e8;font-size:13.5px;margin-top:1
     // The lesson itself: seven scenes told by teach.js.
     function learn() {
       var it = item;
-      card.innerHTML = header() + meta('<span class="chip">Learn</span>') + '<div class="body"></div>' + footer();
-      wire();
+      card.innerHTML = header() + meta() + ladderHTML() + '<div class="body"></div>' + footer();
+      wire(); wireLadder();
       var player = global.SGTeach.play({ el: card.querySelector('.body'), lesson: it.lesson, send: send, renderVisual: renderVisual, onQuiz: quiz, onRetry: function () { finishWriting(it, player); } });
       if (it.lesson.partial) finishWriting(it, player);
     }

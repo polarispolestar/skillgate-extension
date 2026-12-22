@@ -248,7 +248,7 @@ export async function openLesson(args) {
 export async function closeLesson({ model, profile, unitTitle, level, format, opening }) {
   const o = { concept_title: opening.concept_title, hook: opening.hook, analogy: opening.analogy, notice: opening.notice };
   const l = await structured({ model, system: LOCAL_TUTOR_SYSTEM, schema: localClosingSchema(format),
-    user: profileText(profile) + '\nUnit: ' + unitTitle + '\nTarget difficulty: ' + level + ' of 5\n\n' + LOCAL_CLOSING + '\n- ' + LOCAL_FORMAT[format] + '\n\nOpening:\n' + JSON.stringify(o) });
+    user: profileText(profile) + '\nUnit: ' + unitTitle + '\nTarget difficulty: ' + level + ' of 5 (1 is a complete beginner, 5 is a working professional)\n\n' + LOCAL_CLOSING + '\n- ' + LOCAL_FORMAT[format] + '\n\nOpening:\n' + JSON.stringify(o) });
   const q = l.question, options = q.options || [];
   const { partial, badVisual, ...open } = opening;
   return sanitizeLesson({ ...open, ...l,
@@ -268,7 +268,7 @@ function lessonRequest({ profile, unit, level, format, recentTitles, mistakes, m
 Unit: ${unit.title}
 Subtopics: ${(unit.subtopics || []).join('; ')}
 Unit mastery so far: ${Math.round((unit.mastery || 0) * 100)}% over ${unit.attempts || 0} questions
-Target difficulty: ${level} of 5
+Target difficulty: ${level} of 5 (1 is a complete beginner, 5 is a working professional)
 Preferred question format: ${format}
 Do not repeat these recent concepts: ${(recentTitles || []).join(' | ') || 'none'}
 Recent mistakes to address: ${(mistakes || []).map((m) => m.concept + ' — ' + m.mistake).join(' | ') || 'none'}

@@ -11,7 +11,7 @@
     { id: 'fast2', text: 'Answer 2 correctly in under a third of the time', goal: 2, xp: 35, test: function (e) { return e.correct && e.fast ? 1 : 0; } },
     { id: 'boss1', text: 'Beat a boss question', goal: 1, xp: 50, test: function (e) { return e.correct && e.boss ? 1 : 0; } },
     { id: 'review1', text: 'Fix a past mistake', goal: 1, xp: 40, test: function (e) { return e.correct && e.review ? 1 : 0; } },
-    { id: 'hard2', text: 'Get 2 right at level 3 or higher', goal: 2, xp: 40, test: function (e) { return e.correct && e.level >= 3 ? 1 : 0; } },
+    { id: 'hard2', text: 'Get 2 right at Intermediate level or higher', goal: 2, xp: 40, test: function (e) { return e.correct && e.level >= 3 ? 1 : 0; } },
     { id: 'correct8', text: 'Get 8 questions right', goal: 8, xp: 45, test: function (e) { return e.correct ? 1 : 0; } }
   ];
 
@@ -28,7 +28,7 @@
     { id: 'week', icon: '📅', name: 'Week warrior', text: 'Hit your daily goal 7 days in a row.' },
     { id: 'comeback', icon: '🔁', name: 'Comeback', text: 'Fix 5 past mistakes.' },
     { id: 'unit', icon: '🏅', name: 'Unit mastered', text: 'Reach 80% mastery in a course unit (5+ questions).' },
-    { id: 'top', icon: '🚀', name: 'Top desk', text: 'Get a level 5 question right.' },
+    { id: 'top', icon: '🚀', name: 'Professional', text: 'Get a Professional question right.' },
     { id: 'xp1000', icon: '💎', name: 'Four figures', text: 'Earn 1,000 XP.' },
     { id: 'hundred', icon: '💯', name: 'Century', text: 'Answer 100 questions.' }
   ];

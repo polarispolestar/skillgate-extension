@@ -1,5 +1,5 @@
 /* QuantGate question bank.
-   Levels: 1 = warm-up, 2 = phone screen, 3 = first round, 4 = superday, 5 = top-desk.
+   Levels: 1 = beginner, 2 = elementary, 3 = intermediate, 4 = advanced, 5 = professional.
    Answers are numbers. Users may type fractions (1/6), decimals (0.1667) or percents (16.67%). */
 
 var QG_TOPICS = {

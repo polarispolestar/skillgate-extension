@@ -5,6 +5,7 @@ import './local-ai.js';
 import './teach.js'; // for its sum checker
 import './core-lessons.js';
 import './quant-lessons.js';
+import './levels.js';
 
 const STATE_KEY = 'quantgate_state_v1';   // learner progress (shared with pages and content scripts)
 const SECRET_KEY = 'sg_secrets';          // { apiKey, model }
@@ -158,7 +159,7 @@ async function takeReady(level) {
 }
 async function takeLesson(level) {
   // Finance learners get the hand-written core lessons first: instant and checked. The AI prepares its own meanwhile.
-  const state = await getState(), core = globalThis.SGCore.next(state), unit = core && pickUnit(state);
+  const state = await getState(), core = globalThis.SGCore.next(state, level), unit = core && pickUnit(state);
   if (unit) {
     refill(level);
     return { v: LESSON_V, ...core, format: core.lesson.question.format, curriculumId: state.curriculum.id, unitId: unit.id, unitTitle: unit.title, review: null, createdAt: Date.now() };
@@ -234,7 +235,7 @@ async function syncBlocking(reloadTabs) {
   if (!matches.length) return { registered: 0, missing: domains.length };
   await chrome.scripting.registerContentScripts([{
     id: 'skillgate', matches, runAt: 'document_start', allFrames: false, persistAcrossSessions: true,
-    js: ['questions.js', 'game.js', 'quiz.js', 'teach.js', 'learn.js', 'content.js']
+    js: ['questions.js', 'game.js', 'quiz.js', 'scenes.js', 'teach.js', 'learn.js', 'content.js']
   }]);
   // Cover tabs that are already open on these sites.
   if (!reloadTabs) return { registered: matches.length, missing: domains.length - matches.length };

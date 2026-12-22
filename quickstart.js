@@ -26,10 +26,11 @@
     { label: 'Facebook', domains: ['facebook.com'] }, { label: 'Snapchat', domains: ['snapchat.com'] }
   ];
   var LEVELS = [
-    { label: 'Complete beginner', blurb: 'Start from the foundations.', start: 1 },
-    { label: 'Some basics', blurb: 'Know the fundamentals, want real practice.', start: 2 },
+    { label: 'Beginner', blurb: 'New to this. One small step at a time.', start: 1 },
+    { label: 'Elementary', blurb: 'Know a few basics, want practice.', start: 2 },
     { label: 'Intermediate', blurb: 'Comfortable with most topics.', start: 3 },
-    { label: 'Advanced', blurb: 'Final-round level. Push me hard.', start: 4 }
+    { label: 'Advanced', blurb: 'Final-round interview level.', start: 4 },
+    { label: 'Professional', blurb: 'What people on the desk work out.', start: 5 }
   ];
 
   var state = await QG.Store.get();
@@ -37,7 +38,7 @@
   var p = state.profile || {};
   var pick = {
     goal: GOALS.findIndex(function (g) { return g.goal === p.goal; }),
-    sites: {}, level: Math.max(0, LEVELS.findIndex(function (l) { return l.label === p.level; }))
+    sites: {}, level: Math.max(0, LEVELS.findIndex(function (l) { return l.label === (QG.OLD_LEVEL[p.level] || p.level); }))
   };
   if (pick.goal < 0 && p.goal) $('goalOther').value = p.goal;
   (state.blocked && state.blocked.length ? state.blocked : ['instagram.com', 'youtube.com', 'linkedin.com']).forEach(function (d) {

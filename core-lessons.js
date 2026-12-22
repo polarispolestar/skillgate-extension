@@ -239,16 +239,23 @@
   function sets(state) { return applies(state) ? SETS.filter(function (s) { return s.goal.test(state.profile.goal); }) : []; }
   function pool(state) { return sets(state).reduce(function (a, s) { return a.concat(s.lessons); }, []); }
   function titles(state) { return pool(state).map(function (l) { return l.concept_title; }); }
-  function next(state) {
+  // Once every lesson is answered, they come back one level higher, taking turns with the AI's own lessons.
+  function next(state, level) {
     if (!applies(state)) return null;
-    var done = {}, last = {};
-    (state.attempts || []).forEach(function (a) { if (String(a.id).indexOf('core-') === 0) { last[a.id] = a.at; if (a.correct) done[a.id] = true; } });
+    var done = {}, last = {}, top = {}, log = state.attempts || [];
+    (state.attempts || []).forEach(function (a) { if (String(a.id).indexOf('core-') === 0) { last[a.id] = a.at; if (a.correct) { done[a.id] = true; top[a.id] = Math.max(top[a.id] || 0, a.level || 0); } } });
     var all = pool(state), L = all.filter(function (l) { return !last['core-' + l.key]; })[0] ||
       all.filter(function (l) { var id = 'core-' + l.key; return !done[id] && Date.now() - last[id] > 10 * 60000; })[0];
+    if (!L && level && !(log.length && String(log[log.length - 1].id).indexOf('core-') === 0)) {
+      L = all.filter(function (l) { var id = 'core-' + l.key; return done[id] && top[id] < level && Date.now() - last[id] > 6 * 3600000; }).sort(function (a, b) { return last['core-' + a.key] - last['core-' + b.key]; })[0];
+    }
     if (!L) return null;
     var copy = JSON.parse(JSON.stringify(L));
-    copy.visual = Object.assign({}, BLANK, copy.visual); copy.core = true; copy.difficulty = L.level;
-    return { id: 'core-' + L.key, level: L.level, lesson: copy };
+    copy.visual = Object.assign({}, BLANK, copy.visual); copy.core = true;
+    var n = Math.max(1, Math.min(5, level || L.level));
+    if (global.SGCore.ladder) { copy.byLevel = JSON.parse(JSON.stringify(global.SGCore.ladder(L))); copy.question = copy.byLevel[n - 1]; } else n = L.level;
+    copy.difficulty = n;
+    return { id: 'core-' + L.key, level: n, lesson: copy };
   }
 
   global.SGCore = { LESSONS: LESSONS, SETS: SETS, add: function (s) { SETS.push(s); }, range: range, mcq: mcq, numeric: numeric, next: next, titles: titles, applies: applies, covered: covered };

@@ -95,7 +95,7 @@ Use small round numbers so every sum is easy to get exactly right. Write sums as
 
 `+nP,schema:cP}),t=Yy(i.visual||{});return{...Qy(i),difficulty:e.level,partial:!0,...t?{}:{badVisual:!0}}}async function uV({model:e,profile:i,unitTitle:t,level:r,format:n,opening:o}){let a={concept_title:o.concept_title,hook:o.hook,analogy:o.analogy,notice:o.notice},l=await kt({model:e,system:Vy,schema:sP(n),user:Ch(i)+`
 Unit: `+t+`
-Target difficulty: `+r+` of 5
+Target difficulty: `+r+` of 5 (1 is a complete beginner, 5 is a working professional)
 
 `+oP+`
 - `+aP[n]+`
@@ -111,7 +111,7 @@ What they answered or said: `+o:"");return kt({apiKey:e,model:i,system:a,user:l,
 Unit: ${i.title}
 Subtopics: ${(i.subtopics||[]).join("; ")}
 Unit mastery so far: ${Math.round((i.mastery||0)*100)}% over ${i.attempts||0} questions
-Target difficulty: ${t} of 5
+Target difficulty: ${t} of 5 (1 is a complete beginner, 5 is a working professional)
 Preferred question format: ${r}
 Do not repeat these recent concepts: ${(n||[]).join(" | ")||"none"}
 Recent mistakes to address: ${(o||[]).map(m=>m.concept+" \u2014 "+m.mistake).join(" | ")||"none"}

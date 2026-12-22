@@ -14,6 +14,24 @@
   var FIRST_CLOSING = 3; // scenes from here on may still be being written
   var COLORS = ['#5aa9ff', '#f5c451', '#3ddc97', '#ff8f6b', '#b48cff', '#ff6b9a'];
 
+  var SC = global.SGScenes;
+  // "9 * 5 = 45." becomes a question: the learner picks the result before seeing it.
+  function askOf(text) {
+    var m = /^([\s\S]*[\d)%]\s*=\s*)([$£€₹¥]?)(-?\d[\d,]*(?:\.\d+)?)(%?)(?![\d,.]*\d)([\s\S]*)$/.exec(String(text || ''));
+    if (!m || /=/.test(m[5])) return null;
+    var v = parseFloat(m[3].replace(/,/g, '')), dec = (m[3].split('.')[1] || '').length, unit = Math.pow(10, -dec), sum = 0, opts = [m[3]];
+    if (!isFinite(v)) return null;
+    var show = function (x) { return x.toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec, useGrouping: /,/.test(m[3]) }); };
+    [v * 1.25, v * 0.8, v * 2, v + 2 * unit, v + 3 * unit, v + 5 * unit].forEach(function (x) { var t = show(Math.round(x / unit) * unit); if (opts.length < 3 && opts.indexOf(t) < 0) opts.push(t); });
+    for (var i = 0; i < m[0].length; i++) sum += m[0].charCodeAt(i);
+    opts.push.apply(opts, opts.splice(0, sum % 3)); // the right answer moves around, but stays put for the same step
+    return { pre: m[1], post: m[5], right: m[3], opts: opts.map(function (o) { return { v: o, t: m[2] + o + m[4] }; }), full: m[2] + m[3] + m[4] };
+  }
+  // "A = B" links become pairs to match. Returns null unless every link has that shape.
+  function pairsOf(links) {
+    var p = (links || []).map(function (x) { var i = String(x).indexOf(' = '); return i > 0 && [x.slice(0, i), x.slice(i + 3)]; });
+    return p.length > 1 && p.length < 6 && p.every(Boolean) ? p : null;
+  }
   function esc(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function fmt(v) { var a = Math.abs(v); return a >= 1000 ? Math.round(v).toLocaleString('en-US') : a >= 100 ? String(Math.round(v * 10) / 10) : a >= 1 || a === 0 ? String(Math.round(v * 100) / 100) : String(+v.toPrecision(3)); }
 
@@ -158,6 +176,10 @@
 .sc .gx .sl{display:grid;grid-template-columns:minmax(110px,38%) 1fr 74px;gap:10px;align-items:center;font-size:14px;color:#d5dee8;margin-top:10px}.sc .gx .sl b{text-align:right;font-family:ui-monospace,Menlo,Consolas,monospace}\
 .sc .gx input[type=range]{width:100%;padding:0;margin:0;border:0;background:none;box-shadow:none;accent-color:#3ddc97}\
 .sc .gx .read{font-size:15px;color:#e3eaf2;margin-top:6px}.sc .gx .read b{color:#f5c451}\
+.sc .mt{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 0 14px}.sc .mt>div{display:grid;gap:10px;align-content:start}.sc .mt button{text-align:left;font-size:15px;font-weight:500;line-height:1.4;padding:12px 14px;border-radius:12px;border:1px solid #2c3866;background:#0e1430;color:#dfe5fb;opacity:1}\
+.sc .mt button:hover:not(:disabled){border-color:#5fe7ff}.sc .mt .sel{border-color:#5fe7ff;box-shadow:0 0 0 3px #5fe7ff22}.sc .mt .ok{border-color:#1f7a53;background:#0c241b;color:#b9f5d9}.sc .mt .no{border-color:#ff6b5e}\
+.sc .blank{display:inline-block;min-width:44px;text-align:center;border-bottom:2px solid #5fe7ff;color:#5fe7ff;font-weight:700}.sc .pick{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.sc .pick button{border-radius:999px;padding:9px 18px;border:1px solid #3a4574;background:#141b38;color:#eceffc}.sc .pick button:hover{border-color:#5fe7ff}\
+.sc .yes{color:#5dffa8}.sc .fix{color:#ffbf47}.sc .was{font-size:14px;color:#8b9bb0;margin-top:4px}\
 .sc textarea{min-height:84px}\
 .sc .again{padding:14px;border:1px solid #284a73;background:#0f1c2c;border-radius:12px;margin:0 0 14px;font-size:15.5px;line-height:1.6;color:#dcebff;white-space:pre-wrap}.sc .again b{display:block;color:#8fc2ff;font-size:12px;letter-spacing:.8px;text-transform:uppercase;margin-bottom:4px}\
 .tact{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:18px}.tact .sp{flex:1}.tact .lnk{background:none;border:0;padding:8px 4px;color:#8fb8e8;font-weight:500;font-size:13.5px}\
@@ -174,7 +196,7 @@
   /* ---------------- player ---------------- */
   /* o: { el, lesson, send(msg), renderVisual(visual), onQuiz() } */
   function play(o) {
-    var el = o.el, L = o.lesson, at = 0, seen = 0, guess = '', said = '', shown = { build: 1, example: 1 }, picked = null, failed = '', graph = null, atX = null, colorOf = {}, helps = {};
+    var el = o.el, L = o.lesson, at = 0, seen = 0, guess = '', said = '', shown = { build: 1, example: 1 }, picked = null, failed = '', graph = null, atX = null, colorOf = {}, helps = {}, stage = {}, asked = {}, match = { left: -1, done: {}, no: -1 };
     prepare();
 
     function prepare() {
@@ -190,9 +212,13 @@
           '<p class="soft">Take a guess first. Being wrong here is useful: it makes the answer stick.</p><textarea data-guess maxlength="300" style="min-height:64px" placeholder="My guess (optional)">' + esc(guess) + '</textarea>';
       },
       analogy: function () {
+        var P = pairsOf(L.analogy.links), k = P && Object.keys(match.done).length;
+        if (P) return '<p>' + esc(L.analogy.picture) + '</p><div class="k">' + (k === P.length ? 'All matched' : 'Match them up: tap one on the left, then its partner') + '</div><div class="mt"><div>' + P.map(function (p, i) { return '<button data-ml="' + i + '" class="' + (match.done[i] ? 'ok' : match.left === i ? 'sel' : '') + '"' + (match.done[i] ? ' disabled' : '') + '>' + esc(p[0]) + '</button>'; }).join('') + '</div><div>' +
+          P.map(function (p, i) { return (i * (P.length === 4 ? 3 : 2) + 1) % P.length; }).map(function (i) { return '<button data-mr="' + i + '" class="' + (match.done[i] ? 'ok' : match.no === i ? 'no' : '') + '"' + (match.done[i] ? ' disabled' : '') + '>' + esc(P[i][1]) + '</button>'; }).join('') + '</div></div>' + (match.no >= 0 ? '<p class="soft">Not that one. Think about what each does in the story.</p>' : '');
         return '<p>' + esc(L.analogy.picture) + '</p>' + (L.analogy.links.length ? '<div class="links">' + L.analogy.links.map(function (x, i) { return '<div style="animation-delay:' + (0.25 + i * 0.3) + 's">' + esc(x) + '</div>'; }).join('') + '</div>' : '');
       },
       see: function () {
+        if (scene()) return '<div data-stage></div>';
         return o.renderVisual(L.visual) + (L.notice ? '<div class="look">👁 ' + esc(L.notice) + '</div>' : '');
       },
       build: function () {
@@ -205,8 +231,12 @@
       },
       example: function () {
         var S = L.example.steps, n = Math.min(shown.example, S.length);
-        return '<p>' + esc(L.example.setup) + '</p>' + S.slice(0, n).map(function (x, i) { return '<div class="st"' + (i < n - 1 ? ' style="animation:none"' : '') + '><i>' + (i + 1) + '</i><span>' + esc(x) + '</span></div>'; }).join('') +
-          (n >= S.length && L.example.answer ? '<div class="say y"><b>So:</b> ' + esc(L.example.answer) + '</div>' : '') + (n >= S.length ? fixesHTML(L) : '');
+        return '<p>' + esc(L.example.setup) + '</p>' + S.slice(0, n).map(function (x, i) {
+          var a = ask(i), g = asked[i], h = esc(x);
+          if (a) h = esc(a.pre) + (g == null ? '<span class="blank">?</span>' : '<b class="' + (g === a.right ? 'yes' : 'fix') + '">' + esc(a.full) + '</b>') + esc(g == null ? '' : a.post) +
+            (g == null ? '<div class="pick">' + a.opts.map(function (p, k) { return '<button data-pk="' + k + '">' + esc(p.t) + '</button>'; }).join('') + '</div>' : g && g !== a.right ? '<div class="was">You picked ' + esc(a.opts.filter(function (p) { return p.v === g; })[0].t) + '</div>' : '');
+          return '<div class="st"' + (i < n - 1 ? ' style="animation:none"' : '') + '><i>' + (i + 1) + '</i><span>' + h + '</span></div>'; }).join('') +
+          (n >= S.length && !open() && L.example.answer ? '<div class="say y"><b>So:</b> ' + esc(L.example.answer) + '</div>' : '') + (n >= S.length && !open() ? fixesHTML(L) : '');
       },
       check: function () {
         var c = L.check, h = '';
@@ -227,15 +257,20 @@
       }
     };
 
+    function scene() { return SC ? SC.find(L) : null; }
+    // The sum hidden in step i of the example, if there is one to work out.
+    function ask(i) { return L.fixes && L.fixes.length ? null : askOf(L.example.steps[i]); }
+    function open() { var i = Math.min(shown.example, L.example.steps.length) - 1; return i >= 0 && asked[i] == null && !!ask(i); }
     // What the main button does next on this scene: reveal more, or move on.
     function more() {
       var id = SCENES[at].id;
       if (id === 'build' && shown.build < L.build.length) return { label: 'And then?', go: function () { shown.build++; } };
+      if (id === 'example' && open()) return { label: 'Just show me', quiet: true, go: function () { asked[shown.example - 1] = ''; } };
       if (id === 'example' && shown.example < L.example.steps.length) return { label: 'Next step', go: function () { shown.example++; } };
       if (id === 'check' && L.check && picked == null) return { label: '' };
       if (id === 'recap' && !shown.recap) return { label: 'Compare with the lesson', go: function () { shown.recap = 1; } };
       if (at === SCENES.length - 1) return { label: 'I\'ve got it: quiz me (timed)', quiz: true };
-      return { label: { hook: 'Show me', analogy: 'I can picture it', see: 'I see it', build: 'Makes sense', example: 'My turn', check: 'Continue' }[id], go: function () { at++; } };
+      return { label: { hook: 'Show me', analogy: 'I can picture it', see: scene() && !stage.won ? 'Move on' : 'I see it', build: 'Makes sense', example: 'My turn', check: 'Continue' }[id], go: function () { at++; } };
     }
     function partText() {
       var id = SCENES[at].id;
@@ -252,7 +287,7 @@
         '<div class="sc"><div class="k"><b>' + (at + 1) + ' of 7 · ' + sc.name + '</b> · ' + sc.how + '</div>' +
         (!wait ? HTML[sc.id]() : failed ? '<p>The tutor could not write the next part.</p><p class="soft">' + esc(failed) + '</p>' : '<p class="soft"><span class="spin"></span>Your tutor is writing the next part. Look back at the picture while you wait.</p>') +
         (help ? '<div class="again">' + (help.html || '<span class="spin"></span>Finding a simpler way to say it…') + '</div>' : '') + '</div>' +
-        '<div class="tact">' + (at ? '<button data-a="back">Back</button>' : '') + (m && m.label ? '<button class="primary" data-a="next">' + esc(m.label) + '</button>' : '') + (wait && failed ? '<button class="primary" data-a="retry">Try again</button>' : '') +
+        '<div class="tact">' + (at ? '<button data-a="back">Back</button>' : '') + (m && m.label ? '<button class="' + (m.quiet ? '' : 'primary') + '" data-a="next">' + esc(m.label) + '</button>' : '') + (wait && failed ? '<button class="primary" data-a="retry">Try again</button>' : '') +
         '<span class="sp"></span>' + (wait || help ? '' : '<button class="lnk" data-a="help">I don\'t get this part</button>') + (L.partial || at === SCENES.length - 1 ? '' : '<button class="lnk" data-a="quiz">Skip to the question</button>') + '</div>';
       wire(m);
       if (focus && $('[data-a="next"]')) $('[data-a="next"]').focus({ preventScroll: true });
@@ -271,8 +306,17 @@
           render(true);
         });
       });
+      el.querySelectorAll('[data-ml]').forEach(function (b) { b.addEventListener('click', function () { match.left = +b.getAttribute('data-ml'); match.no = -1; render(); refocus('[data-mr]:not(:disabled)'); }); });
+      el.querySelectorAll('[data-mr]').forEach(function (b) { b.addEventListener('click', function () {
+        var r = +b.getAttribute('data-mr');
+        if (match.left < 0) match.left = [0, 1, 2, 3, 4].filter(function (i) { return !match.done[i]; })[0];
+        if (match.left === r) { match.done[r] = true; match.no = -1; } else match.no = r;
+        match.left = -1; render(); refocus('[data-ml]:not(:disabled)'); }); });
+      el.querySelectorAll('[data-pk]').forEach(function (b) { b.addEventListener('click', function () { var i = shown.example - 1; asked[i] = ask(i).opts[+b.getAttribute('data-pk')].v; render(true); }); });
+      if ($('[data-stage]')) SC.mount($('[data-stage]'), scene(), stage, function () { stage.won = true; var b = $('[data-a="next"]'); if (b) b.textContent = 'I see it'; });
       if ($('[data-graph]')) wireGraph();
     }
+    function refocus(q) { var b = $(q) || $('[data-a="next"]'); if (b) b.focus({ preventScroll: true }); }
     function wireGraph() {
       var box = $('[data-graph]');
       function draw() { box.innerHTML = drawGraph(graph, atX); }
@@ -306,5 +350,5 @@
     return '<p class="expl">' + esc(L.one_line) + '</p>' + (L.build || []).filter(function (b) { return b.math; }).map(function (b) { return '<div class="ex" style="padding:8px 12px;margin-bottom:8px">' + mathHTML(b.math, c) + '</div>'; }).join('') + renderVisual(L.visual);
   }
 
-  global.SGTeach = { SCENES: SCENES, CSS: CSS, play: play, summaryHTML: summaryHTML, againHTML: againHTML, wrongSums: wrongSums, fixesHTML: fixesHTML, compile: compile, graphOf: graphOf, mathHTML: mathHTML };
+  global.SGTeach = { SCENES: SCENES, CSS: CSS, play: play, summaryHTML: summaryHTML, againHTML: againHTML, wrongSums: wrongSums, fixesHTML: fixesHTML, compile: compile, graphOf: graphOf, askOf: askOf, pairsOf: pairsOf, mathHTML: mathHTML };
 })(typeof window !== 'undefined' ? window : globalThis);

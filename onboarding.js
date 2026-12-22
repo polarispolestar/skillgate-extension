@@ -25,7 +25,7 @@
   var secrets = (await chrome.storage.local.get('sg_secrets')).sg_secrets || {};
   var p = state.profile || {};
   var d = {
-    goalType: p.goalType || '', goal: p.goal || '', region: p.region || 'Global', level: p.level || 'Some basics',
+    goalType: p.goalType || '', goal: p.goal || '', region: p.region || 'Global', level: QG.OLD_LEVEL[p.level] || p.level || 'Beginner',
     deadline: p.deadline || '', minutesPerDay: p.minutesPerDay || 30, language: p.language || 'English',
     styles: p.styles || ['Visual diagrams', 'Worked examples'], notes: p.notes || '',
     blocked: state.blocked && state.blocked.length ? state.blocked.slice() : ['instagram.com', 'youtube.com', 'linkedin.com'],
@@ -106,7 +106,7 @@
   }
 
   function stepAbout() {
-    var levels = ['Complete beginner', 'Some basics', 'Intermediate', 'Advanced', 'Expert, polishing for the top'];
+    var levels = [1, 2, 3, 4, 5].map(function (n) { return QG.LEVEL_NAME[n]; });
     var styles = ['Visual diagrams', 'Worked examples', 'Real-world cases', 'Analogies', 'Rigorous proofs', 'Exam shortcuts & tricks', 'Memory aids (mnemonics)'];
     stage.innerHTML = '<h2>Tell your tutor about you</h2><p class="note2">Goal: <b>' + esc(d.goal) + '</b></p><div class="form">' +
       '<label>Your current level<select id="lv">' + levels.map(function (l) { return '<option' + (l === d.level ? ' selected' : '') + '>' + l + '</option>'; }).join('') + '</select></label>' +

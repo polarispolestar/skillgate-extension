@@ -115,7 +115,7 @@
     lv += '<div class="row"><div>L' + L + ' · ' + QG.LEVEL_NAME[L] + '</div><div class="track"><div style="width:' + (x.n ? Math.max(acc, 3) : 0) + '%;background:' + colorFor(acc, x.n) + '"></div></div><div class="num">' + (x.n ? acc + '% · ' + x.n : '—') + '</div></div>';
   }
   $('levels').innerHTML = lv;
-  $('levelNote').textContent = 'Starting level: ' + base + '. Next question: level ' + gl +
+  $('levelNote').textContent = 'Starting level: ' + QG.LEVEL_NAME[base] + '. Next question: ' + QG.LEVEL_NAME[gl] +
     '. Score 70% or more on 5+ questions at a level to start higher. Change the starting level in Settings below.';
 
   // Focus recommendation

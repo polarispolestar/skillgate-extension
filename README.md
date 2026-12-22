@@ -26,7 +26,7 @@ SkillGate is also available as a website for computers where extensions cannot b
 - **Help on demand.** On any scene, *I don't get this part* explains it again in simpler words with a small example. Incorrect answers offer *Explain it another way*.
 - **Timed questions.** Questions are multiple choice, numeric or written. Each question has a time limit and two hints.
 - **Feedback after every answer.** The user sees the full solution, the most common mistake and the key points to remember.
-- **Adaptive difficulty.** There are five levels. The level rises with each unlock and with sustained accuracy.
+- **Adaptive difficulty.** There are five levels: Beginner, Elementary, Intermediate, Advanced and Professional. The learner can switch level on any lesson, and each of the 20 written lessons has its own question at every level. The level rises with each unlock and with sustained accuracy.
 - **Spaced review.** Incorrect answers are saved and returned later from a different angle until they are answered correctly.
 - **Learner feedback.** Users rate lessons. After five ratings, the tutor adjusts its teaching style to the user's preferences.
 - **Answer verification.** The free tutor solves each multiple-choice and numeric question a second time. If the two answers differ, or a calculation is wrong, the question is rewritten once and then the lesson is thrown away. Lessons that repeat a recent topic are thrown away too. A lesson written on demand is checked while the user reads it, and its question is only asked once confirmed. Finance learners receive a built-in question when no checked lesson is ready.
@@ -38,10 +38,10 @@ Each lesson builds an idea from the ground up, so that the learner sees why it i
 | Scene | Method | Purpose |
 |---|---|---|
 | The puzzle | Inquiry | Raises a concrete question and invites a guess |
-| Picture this | Analogy | Connects the idea to something familiar |
-| See it | Visualisation | Shows a chart that makes the idea visible |
+| Picture this | Analogy | Connects the idea to something familiar, with parts to match up |
+| See it | Visualisation | A picture the learner moves with sliders, buttons or dragging, with small missions to complete |
 | Build it | Scaffolding | Derives the idea one small step at a time, with colour-matched symbols, then a graph with sliders where a formula fits |
-| Watch me | Worked example | Applies the idea to real numbers, one step at a time |
+| Watch me | Worked example | Applies the idea to real numbers; the learner picks each result before seeing it |
 | Your turn | Socratic check | Tests understanding without a score and corrects the common misconception |
 | Say it back | Recall | Asks the learner to explain the idea, then answers the opening puzzle |
 
@@ -147,7 +147,9 @@ This builds the site and pushes it to the `gh-pages` branch. GitHub Pages must b
 | `ai-src/ai.js` | Prompts and Claude API calls, bundled into `ai.bundle.js` (see `ai-src/BUILD.md`) |
 | `local-ai.js`, `offscreen.*` | Free tutor using Chrome's built-in AI |
 | `teach.js` | Seven-scene lesson player, interactive graphs and formula reader |
+| `scenes.js` | Playable picture for each written lesson |
 | `core-lessons.js`, `quant-lessons.js` | Written finance and quant lessons |
+| `levels.js` | Questions from Beginner to Professional for each written lesson |
 | `learn.js` | Charts, timed question, solution and rating screens |
 | `game.js` | Combos, boss questions, daily quests, badges and rewards |
 | `quiz.js`, `questions.js` | Offline question bank and shared helpers |

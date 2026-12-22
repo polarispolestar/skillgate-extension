@@ -5,7 +5,9 @@
   var hasChrome = typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local;
 
   var LEVEL_TIME = { 1: 60, 2: 90, 3: 120, 4: 150, 5: 180 }; // seconds per question
-  var LEVEL_NAME = { 1: 'Warm-up', 2: 'Phone screen', 3: 'First round', 4: 'Superday', 5: 'Top desk' };
+  var LEVEL_NAME = { 1: 'Beginner', 2: 'Elementary', 3: 'Intermediate', 4: 'Advanced', 5: 'Professional' };
+  // Level names saved by versions before 3.3.
+  var OLD_LEVEL = { 'Complete beginner': 'Beginner', 'Some basics': 'Elementary', 'Expert, polishing for the top': 'Professional' };
   var RANKS = [[0, 'Intern'], [150, 'Junior Analyst'], [450, 'Analyst'], [1000, 'Junior Trader'], [2000, 'Trader'],
                [3500, 'Senior Trader'], [6000, 'Quant Researcher'], [10000, 'Portfolio Manager']];
 
@@ -57,7 +59,7 @@
     var start = Math.min(5, Math.max(1, state.settings.startLevel || 1));
     var st = levelStats(state), b = start;
     for (var L = start; L <= 4; L++) { var x = st[L]; if (x.n >= 5 && x.correct / x.n >= 0.7) b = L + 1; else break; }
-    return Math.max(start, Math.min(b, 4));
+    return b;
   }
   // Each unlock raises the level by one; after a long break it resets to your base level.
   function gateLevel(state) {
@@ -352,6 +354,6 @@ h4{margin:14px 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.8px
   global.QuantGate = { daily: daily,
     Store: Store, mount: mount, unlock: unlock, gateLevel: gateLevel, baseLevel: baseLevel, levelStats: levelStats,
     rankOf: rankOf, parseAnswer: parseAnswer, isCorrect: isCorrect, pickQuestion: pickQuestion,
-    LEVEL_TIME: LEVEL_TIME, LEVEL_NAME: LEVEL_NAME, RANKS: RANKS, CSS: CSS, esc: esc, fmtTime: fmtTime
+    LEVEL_TIME: LEVEL_TIME, LEVEL_NAME: LEVEL_NAME, OLD_LEVEL: OLD_LEVEL, RANKS: RANKS, CSS: CSS, esc: esc, fmtTime: fmtTime
   };
 })(typeof window !== 'undefined' ? window : globalThis);
